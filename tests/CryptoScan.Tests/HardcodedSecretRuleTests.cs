@@ -839,4 +839,109 @@ public class HardcodedSecretRuleTests
 
         Assert.Equal(TestScan.LineOf(source, "aes.Key = sha.ComputeHash("), finding.Line);
     }
+
+    [Fact]
+    public void FieldAllocatedInTheConstructorAndNeverFilled_IsReported()
+    {
+        // _iv ctor'da ayriliyor ve hic doldurulmuyor: tumu sifir IV.
+        const string source = """
+            using System.Security.Cryptography;
+
+            namespace Sample;
+
+            public sealed class QueueCipher
+            {
+                private readonly byte[] _key;
+                private readonly byte[] _iv;
+
+                public QueueCipher(byte[] key)
+                {
+                    _key = key;
+                    _iv = new byte[16];
+                }
+
+                public ICryptoTransform CreateEncryptor()
+                {
+                    using var aes = Aes.Create();
+                    aes.Key = _key;
+                    aes.IV = _iv;
+                    return aes.CreateEncryptor();
+                }
+            }
+            """;
+
+        var finding = TestScan.Single("CRY003", source);
+
+        Assert.Equal(TestScan.LineOf(source, "_iv = new byte[16];"), finding.Line);
+    }
+
+    [Theory]
+    // ctor'da ayrilip doldurulmayan alanin cesitli bicimleri: hepsi bildirilmeli.
+    [InlineData("_iv = new byte[16];", "")]
+    [InlineData("this._iv = new byte[16];", "")]
+    [InlineData("_iv = new byte[BlockSizeBytes];", "")]
+    // tampon yalnizca okuyan bir kendi metoduna geciyor: doldurulmus sayilmamali
+    [InlineData("_iv = new byte[16];", "Audit(_iv);")]
+    public void IvAllocatedInTheConstructor_IsReported(string allocation, string extra)
+    {
+        var source = $$"""
+            using System;
+            using System.Security.Cryptography;
+
+            namespace Sample;
+
+            public sealed class QueueCipher
+            {
+                private const int BlockSizeBytes = 16;
+
+                private readonly byte[] _key;
+                private readonly byte[] _iv;
+
+                public QueueCipher(byte[] key)
+                {
+                    _key = key;
+                    {{allocation}}
+                    {{extra}}
+                }
+
+                public ICryptoTransform CreateEncryptor()
+                {
+                    using var aes = Aes.Create();
+                    return aes.CreateEncryptor(_key, _iv);
+                }
+
+                private static void Audit(byte[] iv) => Console.WriteLine(Convert.ToHexString(iv));
+            }
+            """;
+
+        var finding = TestScan.Single("CRY003", source);
+
+        Assert.Equal(TestScan.LineOf(source, allocation), finding.Line);
+    }
+
+    [Fact]
+    public void IvFieldAllocatedWithNoCryptoSink_IsReported()
+    {
+        // Alan bu dosyada bir kripto API'sine baglanmiyor; yine de tumu sifir IV.
+        const string source = """
+            using System.Security.Cryptography;
+
+            namespace Sample;
+
+            public sealed class IvHolder
+            {
+                private readonly byte[] _iv;
+
+                public IvHolder() => _iv = new byte[16];
+
+                public byte[] Current => _iv;
+
+                public HashAlgorithm Hasher() => SHA256.Create();
+            }
+            """;
+
+        var finding = TestScan.Single("CRY003", source);
+
+        Assert.Equal(TestScan.LineOf(source, "public IvHolder() => _iv = new byte[16];"), finding.Line);
+    }
 }

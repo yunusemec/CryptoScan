@@ -87,6 +87,20 @@ public static class ExpressionContext
                 when IsComparisonInvocation(invocation):
                 return true;
 
+            // Arama anahtarı: banned[CipherMode.ECB] ve sözlük başlatıcısındaki
+            // [CipherMode.ECB] = "yasak". Değer burada bir tabloda satır adıdır,
+            // şifreleyiciye verilen ayar değil.
+            case ArgumentSyntax { Parent: BracketedArgumentListSyntax }:
+                return true;
+
+            // { CipherMode.ECB, "yasak" } biçimindeki sözlük başlatıcısı öğesinde
+            // ilk ifade anahtardır.
+            case InitializerExpressionSyntax initializer
+                when initializer.IsKind(SyntaxKind.ComplexElementInitializerExpression)
+                     && initializer.Expressions.Count > 0
+                     && initializer.Expressions[0] == current:
+                return true;
+
             default:
                 return false;
         }

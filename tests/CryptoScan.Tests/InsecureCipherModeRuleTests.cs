@@ -399,4 +399,36 @@ public class InsecureCipherModeRuleTests
 
         Assert.Empty(TestScan.Run(source));
     }
+
+    [Fact]
+    public void EcbUsedAsALookupKey_IsNotReported()
+    {
+        // Rapor/politika tablosunda ECB bir satir adidir, sifreleyiciye verilen ayar degil.
+        const string source = """
+            using System.Collections.Generic;
+            using System.Security.Cryptography;
+
+            namespace Sample;
+
+            public static class ModePolicy
+            {
+                private static readonly Dictionary<CipherMode, string> Banned = new()
+                {
+                    [CipherMode.ECB] = "desen sizdirir",
+                };
+
+                private static readonly Dictionary<CipherMode, string> Legacy = new()
+                {
+                    { CipherMode.ECB, "eski kayitlar" },
+                };
+
+                public static bool IsBanned(SymmetricAlgorithm algorithm)
+                    => Banned.ContainsKey(algorithm.Mode) || Legacy.ContainsKey(algorithm.Mode);
+
+                public static string Describe(Dictionary<CipherMode, string> notes) => notes[CipherMode.ECB];
+            }
+            """;
+
+        Assert.Empty(TestScan.RunRule("CRY002", source));
+    }
 }

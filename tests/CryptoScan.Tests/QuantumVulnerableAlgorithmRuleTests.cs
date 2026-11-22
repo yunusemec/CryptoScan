@@ -218,4 +218,44 @@ public class QuantumVulnerableAlgorithmRuleTests
 
         Assert.Empty(TestScan.RunRule("CRY005", source));
     }
+
+    [Fact]
+    public void AlgorithmRegisteredAsAMethodGroup_IsReportedAtTheRegistration()
+    {
+        // Bulgu kayit satirinda olmali; temsilcinin cagrildigi satir olusturma degil.
+        const string source = """
+            using System;
+            using System.Collections.Generic;
+            using System.Security.Cryptography;
+
+            namespace Sample;
+
+            public sealed class ProviderRegistry
+            {
+                private readonly Dictionary<string, Func<AsymmetricAlgorithm>> _factories = new();
+
+                public void Register(string name, Func<AsymmetricAlgorithm> factory)
+                    => _factories[name] = factory;
+
+                public AsymmetricAlgorithm Create(string name)
+                {
+                    var factory = _factories[name];
+                    return factory();
+                }
+            }
+
+            public static class Bootstrap
+            {
+                public static void Configure(ProviderRegistry registry)
+                {
+                    registry.Register("software", ECDsa.Create);
+                }
+            }
+            """;
+
+        var finding = TestScan.Single("CRY005", source);
+
+        Assert.Equal(TestScan.LineOf(source, "registry.Register(\"software\", ECDsa.Create);"), finding.Line);
+        Assert.Equal("ECDsa", finding.Algorithm);
+    }
 }

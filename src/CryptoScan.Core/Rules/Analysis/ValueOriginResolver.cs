@@ -114,7 +114,8 @@ public sealed class ValueOriginResolver
         "inputBuffer",
         "plaintext",
         "plainText",
-        "cipherText");
+        "cipherText",
+        "inArray");
 
     /// <summary>
     /// Tamponu tüketen (ona yazmayan) metot adları: yazma, gönderme, şifreleme,
@@ -459,9 +460,7 @@ public sealed class ValueOriginResolver
         int depth,
         List<ValueOrigin> results)
     {
-        if (!PassThroughMethodNames.Contains(method.Name)
-            || !CryptoTypeTable.IsFrameworkSymbol(method)
-            || CryptoTypeTable.MatchFamily(method.ContainingType, _passThroughTypes) is null)
+        if (!IsValueCarrier(method))
         {
             return false;
         }
@@ -695,7 +694,10 @@ public sealed class ValueOriginResolver
             if (ArgumentBinding.Parameter(method, argument) is not { } parameter
                 || KeyMaterial.IsCryptoKeyParameter(parameter)
                 || SourceParameterNames.Contains(parameter.Name)
-                || ConsumerMethodNames.Contains(method.Name))
+                || ConsumerMethodNames.Contains(method.Name)
+                // Değer taşıyan dönüşümler (Convert.ToHexString, Encoding.GetBytes,
+                // ToArray...) tamponu okur, doldurmaz.
+                || IsValueCarrier(method))
             {
                 continue;
             }
@@ -706,13 +708,51 @@ public sealed class ValueOriginResolver
                 continue;
             }
 
+            // Kaynak koddaki metotta, gövdesinde parametreye gerçekten yazılıyorsa
+            // üretici sayılır. Tamponu yalnızca okuyan yardımcılar (günlükleme,
+            // doğrulama, serileştirme) değeri "doldurulmuş" göstermemeli; aksi halde
+            // ctor'da ayrılıp hiç doldurulmayan bir IV, sadece bir yardımcıya
+            // geçtiği için bildirilmez olurdu. Gövde bu dosyada değilse temkinli
+            // davranılır. (Aynı ayrım alıcı konumunda da uygulanıyor.)
             if (!CryptoTypeTable.IsFrameworkSymbol(method))
             {
+                var before = results.Count;
                 ResolveSymbolProducers(parameter, sink, depth + 1, results);
+
+                if (results.Count > before || !HasBodyInThisTree(method))
+                {
+                    results.Add(new ValueOrigin(invocation, ValueOriginKind.BufferWrite));
+                }
+
+                continue;
             }
 
             results.Add(new ValueOrigin(invocation, ValueOriginKind.BufferWrite));
         }
+    }
+
+    /// <summary>
+    /// Metot, değeri taşıyan bir dönüşüm mü? (<c>Encoding.GetBytes</c>,
+    /// <c>Convert.ToHexString</c>, <c>SHA256.HashData</c>, <c>span.ToArray</c>...)
+    /// Böyle bir çağrı girdisini okur: ne değerin kaynağıdır ne de tamponu doldurur.
+    /// </summary>
+    private bool IsValueCarrier(IMethodSymbol method)
+        => PassThroughMethodNames.Contains(method.Name)
+           && CryptoTypeTable.IsFrameworkSymbol(method)
+           && CryptoTypeTable.MatchFamily(method.ContainingType, _passThroughTypes) is not null;
+
+    /// <summary>Metodun gövdesi bu dosyada mı? (Değilse yazıp yazmadığı görülemez.)</summary>
+    private bool HasBodyInThisTree(IMethodSymbol method)
+    {
+        foreach (var reference in method.DeclaringSyntaxReferences)
+        {
+            if (reference.SyntaxTree == _context.Tree)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

@@ -104,3 +104,79 @@ kümesine dönüştürür. Sırayla:
 
 Tez/TÜBİTAK metninde raporlanacak kör başarım: **kesinlik 0.950, duyarlılık 0.717,
 F1 0.817** (60 dosya, 53 etiket, 23 temiz dosya).
+
+---
+
+# Ölçüm sonrası düzeltmeler (v2 artık geliştirme kümesi)
+
+Yukarıdaki kör ölçümden sonra, yalnızca **sembol ve yapı düzeyindeki** açıklar kapatıldı.
+Bu noktadan itibaren `tests/CorpusV2` de bir geliştirme kümesidir: aşağıdaki skor, kuralların
+son hâlinin bu örnekleri ne kadar açıkladığını gösterir, kör başarımı değil. Kör sayı
+bu raporun ilk yarısındaki **F1 0.817** olarak kalır.
+
+Kapsam dışı bırakılanlar (bilinçli): **CRY004'ün tamamı** ve **CRY003'ün tahmin edilebilir
+birleştirme tarafı**. Bu iki alan ad ve veri akışı sezgilerine dayandığı için kural
+yazarak genelleştirilmesi zor; M4'te LLM destekli katmanla ele alınacak.
+
+## Yapılan düzeltmeler
+
+1. **CRY001 — metot grubu.** `["compat"] = SHA1.Create` gibi, çağrılmadan temsilci olarak
+   geçen fabrikalar. Algoritma burada seçilir; bulgu metot grubunun yazıldığı satıra konur.
+2. **CRY001 — generic tip argümanı.** `Sign<HMACMD5>(key, data)`: algoritma tip
+   argümanıyla seçiliyor. Yalnızca çağrılan metodun ve oluşturulan nesnenin tip
+   argümanlarına bakılır; alan/değişken tip bildirimleri oluşturma sayılmaz. Bulgu, tip
+   argümanının yazıldığı satırda.
+3. **CRY005 — metot grubu kaydı + temsilci çağrısı.** `registry.Register("software",
+   ECDsa.Create)` kayıt satırında bildiriliyor; `factory()` çağrısı artık oluşturma
+   sayılmıyor (`MethodKind.DelegateInvoke` ayıklanıyor). Bu, hem kaçırılanı hem de aynı
+   dosyadaki "doğru dosya, yanlış satır" yanlış pozitifini kapattı.
+4. **CRY002 — arama anahtarı yanlış pozitifi.** Sözlük/indeks başlatıcısında ve indeks
+   erişiminde anahtar olarak kullanılan `CipherMode.ECB` yapılandırma değildir
+   (`[CipherMode.ECB] = "yasak"`, `{ CipherMode.ECB, "..." }`, `notes[CipherMode.ECB]`).
+   Politika/rapor tabloları artık temiz geçiyor.
+5. **CRY003 — ctor'da ayrılıp doldurulmayan alan.** Bu şekil zaten çalışıyordu; test
+   yazarken ortaya çıkan gerçek boşluk şuydu: tamponu **yalnızca okuyan** çağrılar
+   doldurma sayılıyordu. İki ayrım eklendi — değer taşıyan dönüşümler
+   (`Convert.ToHexString`, `Encoding.GetBytes`, `ToArray`, `HashData`…) girdilerini okur,
+   doldurmaz; kaynak koddaki yardımcı metotlar ise ancak gövdesinde parametreye gerçekten
+   yazıyorsa üretici sayılır (gövde bu dosyada değilse temkinli davranılır). Böylece
+   `Audit(_iv)` gibi bir günlükleme çağrısı, sıfır bir IV'yi "doldurulmuş" göstermiyor.
+
+Beş düzeltmenin hepsi birim testli (toplam 145 test geçiyor) ve hiçbiri corpus'a özel
+değil: dosya adı, satır numarası ya da örneğe özel desen kullanılmıyor.
+
+## v2 skoru (düzeltmelerden sonra)
+
+```
+Kural    Beklenen  Bulunan    TP    FP    FN   Kesinlik  Duyarlilik      F1
+---------------------------------------------------------------------------
+CRY001         12       12    12     0     0      1.000       1.000   1.000
+CRY002         10       10    10     0     0      1.000       1.000   1.000
+CRY003         12        7     7     0     5      1.000       0.583   0.737
+CRY004          9        2     2     0     7      1.000       0.222   0.364
+CRY005         10       10    10     0     0      1.000       1.000   1.000
+---------------------------------------------------------------------------
+TOPLAM         53       41    41     0    12      1.000       0.774   0.872
+```
+
+| | Kesinlik | Duyarlılık | F1 |
+|---|---:|---:|---:|
+| v2, kör ölçüm | 0.950 | 0.717 | 0.817 |
+| v2, sembol/yapı düzeltmelerinden sonra | **1.000** | **0.774** | **0.872** |
+
+Sembol tabanlı üç kural (CRY001, CRY002, CRY005) v2'de de tam isabete ulaştı ve yanlış
+pozitif kalmadı. Duyarlılıktaki eksiğin tamamı artık kapsam dışı bıraktığımız iki alanda:
+CRY003 (5 kaçırılan) ve CRY004 (7 kaçırılan).
+
+**v1 gerileme kontrolü:** `tests/Corpus` üzerinde 44/44, kesinlik/duyarlılık/F1 = 1.000 —
+düzeltmeler v1'de hiçbir şeyi bozmadı.
+
+## M4'e devredilen kaçırılanlar (12)
+
+| Kural | Dosya:satır |
+|---|---|
+| CRY003 | `CRY003/OutboundQueueCipher.cs:23`, `CRY003/TenantKeyRing.cs:22`, `Realistic/DeviceEnrollmentBroker.cs:25`, `Realistic/FileVaultService.cs:22`, `Realistic/SessionManager.cs:66` |
+| CRY004 | `CRY004/CredentialBootstrapper.cs:19`, `CRY004/EphemeralChannelKeys.cs:16`, `CRY004/OtpDispatcher.cs:26`, `CRY004/RecoveryCodeMinter.cs:18`, `Realistic/AccessTokenFactory.cs:43`, `Realistic/DeviceEnrollmentBroker.cs:33`, `Realistic/SessionManager.cs:53` |
+
+Üçüncü bir kör ölçüm isteniyorsa ayrı bir oturumda üretilmiş, görülmemiş bir küme (v3)
+gerekir.

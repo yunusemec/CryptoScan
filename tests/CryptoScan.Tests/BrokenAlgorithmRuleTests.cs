@@ -315,4 +315,64 @@ public class BrokenAlgorithmRuleTests
 
         Assert.Empty(TestScan.RunRule("CRY001", source));
     }
+
+    [Fact]
+    public void AlgorithmSelectedAsAMethodGroup_IsReported()
+    {
+        // Cagri yok: fabrika metot grubu olarak kaydediliyor. Algoritma burada
+        // seciliyor, bulgu da bu satirda.
+        const string source = """
+            using System;
+            using System.Collections.Generic;
+            using System.Security.Cryptography;
+
+            namespace Sample;
+
+            public static class HashFactories
+            {
+                private static readonly Dictionary<string, Func<HashAlgorithm>> Factories = new()
+                {
+                    ["compat"] = SHA1.Create,
+                    ["modern"] = SHA256.Create,
+                };
+
+                public static HashAlgorithm Create(string name) => Factories[name]();
+            }
+            """;
+
+        var finding = TestScan.Single("CRY001", source);
+
+        Assert.Equal(TestScan.LineOf(source, "[\"compat\"] = SHA1.Create,"), finding.Line);
+        Assert.Equal("SHA1", finding.Algorithm);
+    }
+
+    [Fact]
+    public void AlgorithmSelectedAsAGenericTypeArgument_IsReported()
+    {
+        const string source = """
+            using System.Security.Cryptography;
+
+            namespace Sample;
+
+            public static class Mac
+            {
+                private static byte[] Sign<T>(byte[] key, byte[] data)
+                    where T : HMAC, new()
+                {
+                    using var mac = new T();
+                    mac.Key = key;
+                    return mac.ComputeHash(data);
+                }
+
+                public static byte[] SignLegacy(byte[] key, byte[] data) => Sign<HMACMD5>(key, data);
+
+                public static byte[] SignModern(byte[] key, byte[] data) => Sign<HMACSHA256>(key, data);
+            }
+            """;
+
+        var finding = TestScan.Single("CRY001", source);
+
+        Assert.Equal(TestScan.LineOf(source, "Sign<HMACMD5>(key, data)"), finding.Line);
+        Assert.Equal("HMACMD5", finding.Algorithm);
+    }
 }

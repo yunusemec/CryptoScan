@@ -77,6 +77,12 @@ public abstract class AlgorithmFamilyRule : ICryptoRule
                 case MemberAccessExpressionSyntax memberAccess:
                     AnalyzeMemberAccess(context, memberAccess, families);
                     break;
+
+                // Sign<HMACMD5>(...) / new Verifier<SHA1>(): algoritma tip
+                // argümanıyla seçiliyor.
+                case GenericNameSyntax genericName:
+                    AnalyzeTypeArguments(context, genericName, families);
+                    break;
             }
         }
     }
@@ -126,8 +132,11 @@ public abstract class AlgorithmFamilyRule : ICryptoRule
 
         // Dönüş tipi aileden olan çerçeve çağrısı (sertifikadan anahtar alma dahil).
         // Yalnızca çerçeve metotları: hedef kodun kendi yardımcısı, içindeki gerçek
-        // oluşturma satırında zaten bildirilir.
+        // oluşturma satırında zaten bildirilir. Temsilci çağrısı (factory(),
+        // Func<ECDsa>.Invoke) da oluşturma sayılmaz: algoritmayı seçen yer,
+        // temsilcinin bağlandığı metot grubudur ve bulgu orada bildirilir.
         if (family is null
+            && method.MethodKind != MethodKind.DelegateInvoke
             && CryptoTypeTable.IsFrameworkSymbol(method)
             && CryptoTypeTable.MatchFamily(method.ReturnType, families) is { } returnFamily)
         {
@@ -154,6 +163,15 @@ public abstract class AlgorithmFamilyRule : ICryptoRule
         ImmutableArray<INamedTypeSymbol> families)
     {
         var symbol = context.SemanticModel.GetSymbolInfo(memberAccess, context.CancellationToken).Symbol;
+
+        // Metot grubu: ["compat"] = SHA1.Create, Register("software", ECDsa.Create).
+        // Çağrı yok ama algoritma burada seçiliyor; bulgu, metot grubunun yazıldığı
+        // satıra konur. (Çağrının kendisi AnalyzeInvocation'da ele alınıyor.)
+        if (symbol is IMethodSymbol methodGroup && !IsInvokedHere(memberAccess))
+        {
+            AnalyzeMethodGroup(context, memberAccess, methodGroup, families);
+            return;
+        }
 
         if (symbol is not (IFieldSymbol or IPropertySymbol)
             || !CryptoTypeTable.IsFrameworkSymbol(symbol)
@@ -189,6 +207,83 @@ public abstract class AlgorithmFamilyRule : ICryptoRule
             context.ReportOnce(memberAccess.Name, SelectionMessage(symbol.Name), symbol.Name);
         }
     }
+
+    /// <summary>
+    /// Metot grubu olarak geçen fabrika: <c>["compat"] = SHA1.Create</c>,
+    /// <c>Register("software", ECDsa.Create)</c>. Algoritma, çağrının yapıldığı yerde
+    /// değil burada seçilir; temsilci sonradan nerede çağrılırsa çağrılsın bulgu bu
+    /// satıra konur.
+    /// </summary>
+    private void AnalyzeMethodGroup(
+        RuleContext context,
+        MemberAccessExpressionSyntax memberAccess,
+        IMethodSymbol method,
+        ImmutableArray<INamedTypeSymbol> families)
+    {
+        if (ExpressionContext.IsNonConfiguringUse(ExpressionContext.WholeExpression(memberAccess.Name)))
+        {
+            return;
+        }
+
+        var (family, concreteType) = method.IsStatic
+            && CryptoTypeTable.MatchFamily(method.ContainingType, families) is { } staticFamily
+            ? (staticFamily, (ITypeSymbol)method.ContainingType)
+            : (null, null);
+
+        if (family is null
+            && CryptoTypeTable.IsFrameworkSymbol(method)
+            && CryptoTypeTable.MatchFamily(method.ReturnType, families) is { } returnFamily)
+        {
+            (family, concreteType) = (returnFamily, method.ReturnType);
+        }
+
+        if (family is not null)
+        {
+            var algorithm = Label(family, concreteType);
+            context.ReportOnce(memberAccess.Name, CreationMessage(algorithm), algorithm);
+        }
+    }
+
+    /// <summary>
+    /// Tip argümanıyla algoritma seçimi: <c>Sign&lt;HMACMD5&gt;(data)</c>,
+    /// <c>new Verifier&lt;SHA1&gt;()</c>. Yalnızca çağrılan metodun ya da oluşturulan
+    /// nesnenin tip argümanlarına bakılır; alan/değişken tip bildirimleri
+    /// (<c>Dictionary&lt;string, MD5&gt; _cache;</c>) oluşturma değildir.
+    /// Bulgu, tip argümanının yazıldığı satıra konur.
+    /// </summary>
+    private void AnalyzeTypeArguments(
+        RuleContext context,
+        GenericNameSyntax genericName,
+        ImmutableArray<INamedTypeSymbol> families)
+    {
+        var selectsAlgorithm =
+            context.SemanticModel.GetSymbolInfo(genericName, context.CancellationToken).Symbol
+                is IMethodSymbol
+            || genericName.Parent is ObjectCreationExpressionSyntax
+            || genericName.Parent is QualifiedNameSyntax { Parent: ObjectCreationExpressionSyntax };
+
+        if (!selectsAlgorithm
+            || ExpressionContext.IsNonConfiguringUse(ExpressionContext.WholeExpression(genericName)))
+        {
+            return;
+        }
+
+        foreach (var argument in genericName.TypeArgumentList.Arguments)
+        {
+            var type = context.SemanticModel.GetTypeInfo(argument, context.CancellationToken).Type;
+
+            if (CryptoTypeTable.MatchFamily(type, families) is { } family)
+            {
+                var algorithm = Label(family, type);
+                context.ReportOnce(argument, CreationMessage(algorithm), algorithm);
+            }
+        }
+    }
+
+    /// <summary>Üye erişimi, bir çağrının hedefi mi? (Öyleyse metot grubu değil, çağrıdır.)</summary>
+    private static bool IsInvokedHere(MemberAccessExpressionSyntax memberAccess)
+        => memberAccess.Parent is InvocationExpressionSyntax invocation
+           && invocation.Expression == memberAccess;
 
     /// <summary>
     /// Çağrının argümanlarından biri, bir kriptografi API'sine algoritma adı olarak
