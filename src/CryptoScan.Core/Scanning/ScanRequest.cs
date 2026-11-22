@@ -1,0 +1,21 @@
+using System.Collections.Immutable;
+
+namespace CryptoScan.Core.Scanning;
+
+/// <summary>Bir tarama isteğinin ayarları.</summary>
+public sealed record ScanRequest
+{
+    /// <summary>Taranacak klasör ya da tek .cs dosyası.</summary>
+    public required string RootPath { get; init; }
+
+    /// <summary>
+    /// Yalnızca bu kural kimlikleri çalıştırılır. Boşsa uygulanmış tüm kurallar çalışır.
+    /// </summary>
+    public ImmutableArray<string> RuleIds { get; init; } = ImmutableArray<string>.Empty;
+
+    /// <summary>
+    /// Hedef kodun derleme hatalarını da topla. Tüm dosyaların bağlanmasını gerektirdiği
+    /// için pahalıdır; eksik referans teşhisi dışında gerekmez.
+    /// </summary>
+    public bool CollectCompilationDiagnostics { get; init; }
+}

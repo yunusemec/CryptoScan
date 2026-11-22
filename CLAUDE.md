@@ -32,6 +32,7 @@ Her bulgu: kural kimliği, dosya, satır, sütun, önem derecesi, kısa açıkla
 
 ## Kesin kurallar
 - `tests/Corpus/` içindeki dosyaları ve `// EXPECT:` etiketlerini **asla değiştirme, ekleme, silme**. Corpus ayrı bir oturumda, tarayıcı kodu görülmeden üretildi, Yunus tarafından kontrol edilip donduruldu; ölçümün geçerliliği buna bağlı. Corpus'ta bir hata görürsen sadece bildir.
+- Kural yazarken `tests/Corpus/` altındaki `.cs` dosyalarını ve `README.md`'yi **okuma**. Corpus sadece `tools/Evaluate` ile, kural bittikten sonra çalıştırılır. Kuralları kendi birim testlerinle (inline örnekler) geliştir.
 - Bir kuralın corpus skorunu yükseltmek için corpus'a özel hack yazma (dosya adına, satır numarasına bakmak vb.).
 - Kapsam dışı (sonraki aşamalar): CBOM çıktısı, LLM düzeltici, doğrulayıcı, diğer diller. Sorulmadan bunlara başlama.
 
@@ -62,4 +63,4 @@ Corpus derleme projesi: `tests/CorpusBuild/` (`dotnet build tests/CorpusBuild`).
 4. **M4** – LLM düzeltici: bulgu + kod parçası → yama önerisi.
 5. **M5** – Doğrulayıcı: yamayı uygula → derle → testleri koş → yeniden tara.
 
-Şu anki hedef: **M1**.
+Şu anki hedef: **M2** (M1 tamam: CRY002, corpus F1 = 1.000).
