@@ -182,12 +182,26 @@ public static class Scorer
                 ? $"ayni satirdaki etiket(ler): {string.Join(", ", rules)}"
                 : "bu satirda etiket yok";
 
-        var algorithm = findingsByKey.TryGetValue(key, out var findings) && findings.Length > 0
-            ? findings[0].Algorithm ?? "-"
-            : "-";
+        var finding = findingsByKey.TryGetValue(key, out var findings) && findings.Length > 0
+            ? findings[0]
+            : null;
 
+        var algorithm = finding?.Algorithm ?? "-";
         var multiplier = count > 1 ? $" x{count}" : string.Empty;
-        return $"{key.File}:{key.Line}{multiplier}  [{algorithm}]  ({note})";
+
+        // Mesajin basi, kuralin hangi gerekcesiyle tetiklendigini gosterir:
+        // yanlis pozitifi teshis etmek icin dosyaya bakmadan en guclu ipucu.
+        var reason = finding is null ? string.Empty : $"  {Summarize(finding.Message)}";
+
+        return $"{key.File}:{key.Line}{multiplier}  [{algorithm}]  ({note}){reason}";
+    }
+
+    /// <summary>Bulgu mesajinin ilk cumlesi (uzunsa kisaltilir).</summary>
+    private static string Summarize(string message)
+    {
+        var end = message.IndexOf('.');
+        var summary = end > 0 ? message[..(end + 1)] : message;
+        return summary.Length <= 120 ? summary : summary[..117] + "...";
     }
 
     private static string DescribeFalseNegative(MatchKey key, int count)

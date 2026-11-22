@@ -332,4 +332,251 @@ public class HardcodedSecretRuleTests
 
         Assert.Empty(TestScan.RunRule("CRY003", source));
     }
+
+    [Fact]
+    public void KeyAssembledFromConstantParts_IsReportedWhereItIsAssembled()
+    {
+        // Parcalarin hepsi koda gomulu: anahtar da gomulu. Bulgu, parcalarin
+        // tanimlandigi satirlara degil anahtarin kuruldugu satira konur.
+        const string source = """
+            using System.Security.Cryptography;
+            using System.Text;
+
+            namespace Sample;
+
+            public static class Cipher
+            {
+                private const string KeyPrefix = "super";
+                private static readonly string KeySuffix = "secret-key-123";
+
+                public static void Configure(Aes aes)
+                {
+                    aes.Key = Encoding.UTF8.GetBytes(KeyPrefix + KeySuffix);
+                }
+            }
+            """;
+
+        var finding = TestScan.Single("CRY003", source);
+
+        Assert.Equal(TestScan.LineOf(source, "aes.Key = Encoding.UTF8.GetBytes(KeyPrefix + KeySuffix);"), finding.Line);
+    }
+
+    [Fact]
+    public void KeyProviderMethodsWithLiterals_AreReported()
+    {
+        // Anahtar bu dosyada bir kripto API'sine baglanmiyor; yine de koda gomulu.
+        const string source = """
+            using System;
+
+            namespace Sample;
+
+            public sealed class HardcodedKeyProvider
+            {
+                public byte[] GetKey() => Convert.FromBase64String("c2VjcmV0LWtleS0xMjM0NTY3ODkw");
+
+                public byte[] GetIv() => Convert.FromHexString("000102030405060708090a0b0c0d0e0f");
+            }
+            """;
+
+        var findings = TestScan.RunRule("CRY003", source);
+
+        Assert.Equal(2, findings.Length);
+        Assert.Contains(findings, finding => finding.Line == TestScan.LineOf(source, "GetKey()"));
+        Assert.Contains(findings, finding => finding.Line == TestScan.LineOf(source, "GetIv()"));
+    }
+
+    [Fact]
+    public void LookupKeysAreNotTreatedAsKeyMaterial()
+    {
+        // "answerKey"/"cacheKey" kriptografik anahtar degil: arama/siralama anahtari.
+        const string source = """
+            using System.Collections.Generic;
+            using System.Security.Cryptography;
+
+            namespace Sample;
+
+            public static class Quiz
+            {
+                private const string CacheKey = "quiz-answers";
+                private static readonly string[] AnswerKey = { "A", "B", "C" };
+
+                public static string Lookup(Dictionary<string, string> cache, byte[] key, Aes aes)
+                {
+                    aes.Key = key;
+                    return cache[CacheKey] + AnswerKey[0];
+                }
+            }
+            """;
+
+        Assert.Empty(TestScan.RunRule("CRY003", source));
+    }
+
+    [Fact]
+    public void ZeroIvCopiedIntoTheOutput_IsStillReported()
+    {
+        // IV baska bir cagriya girdi olarak gecmek onu "doldurulmus" yapmaz:
+        // kaynak tampon okunur, yazilmaz.
+        const string source = """
+            using System;
+            using System.Security.Cryptography;
+
+            namespace Sample;
+
+            public static class Cipher
+            {
+                public static byte[] Encrypt(Aes aes, byte[] data)
+                {
+                    var iv = new byte[16];
+                    aes.IV = iv;
+
+                    var output = new byte[iv.Length + data.Length];
+                    Buffer.BlockCopy(iv, 0, output, 0, iv.Length);
+                    return output;
+                }
+            }
+            """;
+
+        var finding = TestScan.Single("CRY003", source);
+
+        Assert.Equal(TestScan.LineOf(source, "var iv = new byte[16];"), finding.Line);
+    }
+
+    [Fact]
+    public void CompleteAesGcmImplementation_IsNotReported()
+    {
+        // Temiz dosya gerilemesi: nonce/tag framing, span dilimleme ve tampon
+        // kopyalama hicbir kuralda bulgu uretmemeli.
+        const string source = """
+            using System;
+            using System.Security.Cryptography;
+
+            namespace Sample;
+
+            public static class AuthenticatedCipher
+            {
+                private const int NonceSize = 12;
+                private const int TagSize = 16;
+
+                public static byte[] Encrypt(byte[] key, byte[] plaintext, byte[] associatedData)
+                {
+                    var nonce = RandomNumberGenerator.GetBytes(NonceSize);
+                    var cipherText = new byte[plaintext.Length];
+                    var tag = new byte[TagSize];
+
+                    using var aes = new AesGcm(key, TagSize);
+                    aes.Encrypt(nonce, plaintext, cipherText, tag, associatedData);
+
+                    var payload = new byte[nonce.Length + cipherText.Length + tag.Length];
+                    Buffer.BlockCopy(nonce, 0, payload, 0, nonce.Length);
+                    Buffer.BlockCopy(cipherText, 0, payload, nonce.Length, cipherText.Length);
+                    Buffer.BlockCopy(tag, 0, payload, nonce.Length + cipherText.Length, tag.Length);
+                    return payload;
+                }
+
+                public static byte[] Decrypt(byte[] key, byte[] payload, byte[] associatedData)
+                {
+                    var nonce = payload.AsSpan(0, NonceSize);
+                    var tag = payload.AsSpan(payload.Length - TagSize, TagSize);
+                    var cipherText = payload.AsSpan(NonceSize, payload.Length - NonceSize - TagSize);
+                    var plaintext = new byte[cipherText.Length];
+
+                    using var aes = new AesGcm(key, TagSize);
+                    aes.Decrypt(nonce, cipherText, tag, plaintext, associatedData);
+                    return plaintext;
+                }
+            }
+            """;
+
+        Assert.Empty(TestScan.Run(source));
+    }
+
+    [Theory]
+    // Nonce'u dolduran butun bicimler: hicbiri "tumu sifir" sayilmamali.
+    [InlineData("RandomNumberGenerator.Fill(nonce);")]
+    [InlineData("RandomNumberGenerator.Fill(nonce.AsSpan());")]
+    [InlineData("RandomNumberGenerator.Fill(nonce.AsSpan(0, nonce.Length));")]
+    [InlineData("using (var rng = RandomNumberGenerator.Create()) { rng.GetBytes(nonce); }")]
+    [InlineData("nonce = RandomNumberGenerator.GetBytes(12);")]
+    [InlineData("FillNonce(nonce);")]
+    [InlineData("payload.AsSpan(0, 12).CopyTo(nonce);")]
+    [InlineData("Buffer.BlockCopy(payload, 0, nonce, 0, 12);")]
+    [InlineData("Array.Copy(payload, 0, nonce, 0, 12);")]
+    [InlineData("payload.AsSpan(0, 12).CopyTo(nonce.AsSpan());")]
+    [InlineData("Array.Fill(nonce, (byte)payload.Length);")]
+    public void FilledNonce_IsNotReported(string fill)
+    {
+        var source = $$"""
+            using System;
+            using System.Security.Cryptography;
+
+            namespace Sample;
+
+            public static class Cipher
+            {
+                public static byte[] Encrypt(byte[] key, byte[] payload)
+                {
+                    var nonce = new byte[12];
+                    {{fill}}
+
+                    var cipherText = new byte[payload.Length];
+                    var tag = new byte[16];
+                    using var aes = new AesGcm(key, 16);
+                    aes.Encrypt(nonce, payload, cipherText, tag);
+                    return cipherText;
+                }
+
+                private static void FillNonce(byte[] buffer) => RandomNumberGenerator.Fill(buffer);
+            }
+            """;
+
+        Assert.Empty(TestScan.RunRule("CRY003", source));
+    }
+
+    [Theory]
+    [InlineData("var view = nonce.AsSpan(); RandomNumberGenerator.Fill(view);")]
+    [InlineData("Span<byte> view = nonce; RandomNumberGenerator.Fill(view);")]
+    [InlineData("Rng.GetNonZeroBytes(nonce);")]
+    [InlineData("System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(nonce, DateTime.UtcNow.Ticks);")]
+    [InlineData("for (var i = 0; i < nonce.Length; i++) { nonce[i]++; }")]
+    [InlineData("nonce = payload[..12];")]
+    [InlineData("payload.CopyTo(nonce, 0);")]
+    [InlineData("using var rng = RandomNumberGenerator.Create(); rng.GetBytes(nonce, 0, 12);")]
+    [InlineData("Rng.GetBytes(nonce);")]
+    [InlineData("nonce.AsSpan().Clear(); RandomNumberGenerator.Fill(nonce);")]
+    [InlineData("nonce.FillRandom();")]
+    [InlineData("nonce.AsSpan().Fill(7);")]
+    [InlineData("Rng.GetBytes(nonce.AsSpan());")]
+    public void FilledNonce_IsNotReported_MoreShapes(string fill)
+    {
+        var source = $$"""
+            using System;
+            using System.Security.Cryptography;
+
+            namespace Sample;
+
+            public static class Cipher
+            {
+                private static readonly RandomNumberGenerator Rng = RandomNumberGenerator.Create();
+
+                public static byte[] Encrypt(byte[] key, byte[] payload)
+                {
+                    var nonce = new byte[12];
+                    {{fill}}
+
+                    var cipherText = new byte[payload.Length];
+                    var tag = new byte[16];
+                    using var aes = new AesGcm(key, 16);
+                    aes.Encrypt(nonce, payload, cipherText, tag);
+                    return cipherText;
+                }
+            }
+
+            internal static class BufferExtensions
+            {
+                public static void FillRandom(this byte[] buffer) => RandomNumberGenerator.Fill(buffer);
+            }
+            """;
+
+        Assert.Empty(TestScan.RunRule("CRY003", source));
+    }
 }

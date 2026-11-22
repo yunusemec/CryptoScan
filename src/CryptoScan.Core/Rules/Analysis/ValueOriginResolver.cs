@@ -84,13 +84,82 @@ public sealed class ValueOriginResolver
         "Replace",
         "PadLeft",
         "PadRight",
-        "Concat",
-        "Join",
-        "Clone");
+        "Clone",
+        "Select",
+        "Take",
+        "Skip",
+        "Reverse");
+
+    /// <summary>
+    /// Tamponun <em>okunduğu</em> (yazılmadığı) parametre adları:
+    /// <c>Buffer.BlockCopy(src, ..., dst, ...)</c>, <c>Array.Copy(sourceArray, ...)</c>,
+    /// <c>TransformFinalBlock(inputBuffer, ...)</c>. Bunlar değeri üretmez, okur.
+    /// </summary>
+    private static readonly ImmutableHashSet<string> SourceParameterNames = ImmutableHashSet.Create(
+        StringComparer.OrdinalIgnoreCase,
+        "src",
+        "source",
+        "sourceArray",
+        "sourceIndex",
+        "input",
+        "inputBuffer",
+        "plaintext",
+        "plainText",
+        "cipherText");
+
+    /// <summary>
+    /// Tamponu tüketen (ona yazmayan) metot adları: yazma, gönderme, şifreleme,
+    /// özet alma ve imzalama çağrılarına geçen tampon bir girdidir.
+    /// </summary>
+    private static readonly ImmutableHashSet<string> ConsumerMethodNames = ImmutableHashSet.Create(
+        StringComparer.Ordinal,
+        "Write",
+        "WriteAsync",
+        "Append",
+        "AppendData",
+        "Send",
+        "SendAsync",
+        "Encrypt",
+        "Decrypt",
+        "EncryptCbc",
+        "DecryptCbc",
+        "EncryptEcb",
+        "DecryptEcb",
+        "EncryptCfb",
+        "DecryptCfb",
+        "ComputeHash",
+        "ComputeHashAsync",
+        "HashData",
+        "SignData",
+        "SignHash",
+        "VerifyData",
+        "VerifyHash",
+        "TransformBlock",
+        "TransformFinalBlock",
+        "Post",
+        "Put",
+        "Add",
+        "Push",
+        "Insert",
+        "Enqueue");
+
+    /// <summary>Tamponun içeriğini yerinde değiştiren çerçeve metotları.</summary>
+    private static readonly ImmutableHashSet<string> MutatingMethodNames = ImmutableHashSet.Create(
+        StringComparer.Ordinal,
+        "Fill",
+        "Clear",
+        "Reverse",
+        "Sort",
+        "Shuffle",
+        "TryWrite",
+        "TryWriteBytes");
 
     private readonly RuleContext _context;
     private readonly ImmutableArray<INamedTypeSymbol> _passThroughTypes;
     private readonly HashSet<ISymbol> _visited = new(SymbolEqualityComparer.Default);
+
+    /// <summary>İzlenmiş takma adlar (aynı tamponu gösteren yerel değişkenler).</summary>
+    private readonly HashSet<ISymbol> _aliases = new(SymbolEqualityComparer.Default);
 
     public ValueOriginResolver(RuleContext context)
     {
@@ -117,6 +186,7 @@ public sealed class ValueOriginResolver
     public ImmutableArray<ValueOrigin> Resolve(ExpressionSyntax expression, SyntaxNode? sinkNode = null)
     {
         _visited.Clear();
+        _aliases.Clear();
         var results = new List<ValueOrigin>();
         ResolveExpression(expression, sinkNode, 0, results);
         return Normalize(results);
@@ -126,6 +196,7 @@ public sealed class ValueOriginResolver
     public ImmutableArray<ValueOrigin> ResolveSymbol(ISymbol symbol, SyntaxNode? sinkNode = null)
     {
         _visited.Clear();
+        _aliases.Clear();
         var results = new List<ValueOrigin>();
         ResolveSymbolProducers(symbol, sinkNode, 0, results);
         return Normalize(results);
@@ -334,7 +405,7 @@ public sealed class ValueOriginResolver
 
             // Sır taşıyabilen tipler izlenir; uzunluk/indeks gibi sayısal
             // argümanlar izlenmez, yoksa her sabit sayı "gömülü sır" sanılırdı.
-            if (KeyMaterial.IsSecretCarryingType(type))
+            if (KeyMaterial.CanCarrySecretValue(type))
             {
                 ResolveExpression(candidate, sink, depth + 1, results);
             }
@@ -468,14 +539,46 @@ public sealed class ValueOriginResolver
                             results.Add(new ValueOrigin(assignment, ValueOriginKind.Expression));
                         }
                     }
-                    else if (left is ElementAccessExpressionSyntax elementAccess
-                             && IsReferenceTo(ExpressionContext.Unwrap(elementAccess.Expression), symbol))
+                    else if (IsElementWriteTarget(left, symbol))
                     {
                         results.Add(new ValueOrigin(assignment.Right, ValueOriginKind.ElementWrite));
                     }
 
                     break;
                 }
+
+                // buffer[i]++ / ++buffer[i]: eleman yerinde değiştiriliyor.
+                case PostfixUnaryExpressionSyntax postfix
+                    when postfix.IsKind(SyntaxKind.PostIncrementExpression)
+                         || postfix.IsKind(SyntaxKind.PostDecrementExpression):
+                    if (IsElementWriteTarget(ExpressionContext.Unwrap(postfix.Operand), symbol))
+                    {
+                        results.Add(new ValueOrigin(postfix, ValueOriginKind.ElementWrite));
+                    }
+
+                    break;
+
+                case PrefixUnaryExpressionSyntax prefix
+                    when prefix.IsKind(SyntaxKind.PreIncrementExpression)
+                         || prefix.IsKind(SyntaxKind.PreDecrementExpression):
+                    if (IsElementWriteTarget(ExpressionContext.Unwrap(prefix.Operand), symbol))
+                    {
+                        results.Add(new ValueOrigin(prefix, ValueOriginKind.ElementWrite));
+                    }
+
+                    break;
+
+                // Span<byte> view = nonce;  /  var view = nonce.AsSpan();
+                // Takma ad aynı tamponu gösterir: ona yazmak tamponu doldurur.
+                case VariableDeclaratorSyntax { Initializer: { } aliasInitializer } declarator
+                    when depth < MaxDepth
+                         && IsReferenceToBuffer(aliasInitializer.Value, symbol)
+                         && _context.SemanticModel.GetDeclaredSymbol(declarator, _context.CancellationToken)
+                             is { } alias
+                         && !SymbolEqualityComparer.Default.Equals(alias, symbol)
+                         && _aliases.Add(alias):
+                    ScanWrites(scope, alias, sink, depth + 1, results);
+                    break;
 
                 case InvocationExpressionSyntax invocation when !ReferenceEquals(invocation, sink):
                     ScanBufferArguments(invocation, symbol, sink, depth, results);
@@ -486,9 +589,12 @@ public sealed class ValueOriginResolver
 
     /// <summary>
     /// Sembol bir çağrıya tampon olarak geçiyorsa, o çağrı değeri dolduruyor olabilir
-    /// (<c>rng.NextBytes(buffer)</c>, <c>stream.Read(buffer, 0, n)</c>). Anahtar
-    /// malzemesi parametreleri (<c>CreateEncryptor(rgbKey, rgbIV)</c>) hariç tutulur:
-    /// onlar değeri tüketir. Çağrılan metot kaynak kodda tanımlıysa parametrenin
+    /// (<c>rng.NextBytes(buffer)</c>, <c>stream.Read(buffer, 0, n)</c>). Değeri
+    /// <em>tüketen</em> çağrılar hariç tutulur: anahtar malzemesi parametreleri
+    /// (<c>CreateEncryptor(rgbKey, rgbIV)</c>), kaynak tamponlar
+    /// (<c>Buffer.BlockCopy(src, ...)</c>) ve yazma/şifreleme/özet çağrıları.
+    /// Aksi halde sıfır bir IV, yalnızca başka bir çağrıya girdi olduğu için
+    /// "doldurulmuş" sayılırdı. Çağrılan metot kaynak kodda tanımlıysa parametrenin
     /// gövde içindeki üreticilerine de inilir.
     /// </summary>
     private void ScanBufferArguments(
@@ -498,22 +604,25 @@ public sealed class ValueOriginResolver
         int depth,
         List<ValueOrigin> results)
     {
-        if (invocation.ArgumentList.Arguments.Count == 0
-            || _context.SemanticModel.GetSymbolInfo(invocation, _context.CancellationToken).Symbol
-                is not IMethodSymbol method)
+        if (_context.SemanticModel.GetSymbolInfo(invocation, _context.CancellationToken).Symbol
+            is not IMethodSymbol method)
         {
             return;
         }
 
+        ScanReceiverWrite(invocation, method, symbol, sink, depth, results);
+
         foreach (var argument in invocation.ArgumentList.Arguments)
         {
-            if (!IsReferenceTo(ExpressionContext.Unwrap(argument.Expression), symbol))
+            if (!IsReferenceToBuffer(argument.Expression, symbol))
             {
                 continue;
             }
 
             if (ArgumentBinding.Parameter(method, argument) is not { } parameter
-                || KeyMaterial.IsCryptoKeyParameter(parameter))
+                || KeyMaterial.IsCryptoKeyParameter(parameter)
+                || SourceParameterNames.Contains(parameter.Name)
+                || ConsumerMethodNames.Contains(method.Name))
             {
                 continue;
             }
@@ -529,6 +638,67 @@ public sealed class ValueOriginResolver
                 ResolveSymbolProducers(parameter, sink, depth + 1, results);
             }
 
+            results.Add(new ValueOrigin(invocation, ValueOriginKind.BufferWrite));
+        }
+    }
+
+    /// <summary>
+    /// Tampon <em>alıcı</em> konumunda da doldurulabilir: <c>nonce.FillRandom()</c>
+    /// (kaynak koddaki uzantı metodu, alıcı aslında ilk parametredir) ya da
+    /// <c>span.Fill(0)</c> / <c>span.Clear()</c> gibi yerinde değiştirenler.
+    /// Kaynak koddaki uzantılarda, gövdesinde gerçekten yazma bulunursa üretici
+    /// sayılır; böylece tamponu yalnızca okuyan uzantılar (<c>nonce.ToHex()</c>)
+    /// değeri "doldurulmuş" göstermez.
+    /// </summary>
+    private void ScanReceiverWrite(
+        InvocationExpressionSyntax invocation,
+        IMethodSymbol method,
+        ISymbol symbol,
+        SyntaxNode? sink,
+        int depth,
+        List<ValueOrigin> results)
+    {
+        if (ConsumerMethodNames.Contains(method.Name)
+            || PassThroughMethodNames.Contains(method.Name)
+            || ExpressionContext.SplitInvocation(invocation).Receiver is not { } receiver
+            || !IsReferenceToBuffer(receiver, symbol))
+        {
+            return;
+        }
+
+        if (method is { MethodKind: MethodKind.ReducedExtension, ReducedFrom: { } reducedFrom })
+        {
+            if (reducedFrom.Parameters.Length == 0
+                || !KeyMaterial.IsMutableBufferType(reducedFrom.Parameters[0].Type))
+            {
+                return;
+            }
+
+            if (CryptoTypeTable.IsFrameworkSymbol(reducedFrom))
+            {
+                if (MutatingMethodNames.Contains(method.Name))
+                {
+                    results.Add(new ValueOrigin(invocation, ValueOriginKind.BufferWrite));
+                }
+
+                return;
+            }
+
+            var before = results.Count;
+            ResolveSymbolProducers(reducedFrom.Parameters[0], sink, depth + 1, results);
+
+            if (results.Count > before || reducedFrom.DeclaringSyntaxReferences.IsEmpty)
+            {
+                results.Add(new ValueOrigin(invocation, ValueOriginKind.BufferWrite));
+            }
+
+            return;
+        }
+
+        // span.Fill(0), span.Clear(): alıcının içeriğini değiştiren örnek metotlar.
+        if (MutatingMethodNames.Contains(method.Name)
+            && KeyMaterial.IsMutableBufferType(method.ContainingType))
+        {
             results.Add(new ValueOrigin(invocation, ValueOriginKind.BufferWrite));
         }
     }
@@ -595,10 +765,51 @@ public sealed class ValueOriginResolver
             .Where(expression => expression is not null)
             .Select(expression => expression!);
 
+    /// <summary>İfade, sembolün bir elemanına yazıyor mu? (<c>buffer[i]</c>, <c>buffer.AsSpan()[i]</c>)</summary>
+    private bool IsElementWriteTarget(ExpressionSyntax expression, ISymbol symbol)
+        => expression is ElementAccessExpressionSyntax elementAccess
+           && IsReferenceToBuffer(elementAccess.Expression, symbol);
+
     private bool IsReferenceTo(ExpressionSyntax expression, ISymbol symbol)
         => SymbolEqualityComparer.Default.Equals(
             _context.SemanticModel.GetSymbolInfo(expression, _context.CancellationToken).Symbol,
             symbol);
+
+    /// <summary>
+    /// İfade, sembolün kendisine ya da içeriğine açılan bir görünüme mi işaret ediyor?
+    /// <c>RandomNumberGenerator.Fill(nonce.AsSpan())</c> çağrısı <c>nonce</c>'u doldurur:
+    /// <c>AsSpan</c>/<c>AsMemory</c>/<c>Slice</c> tamponun kopyası değil, üzerine
+    /// yazılabilen bir penceresidir.
+    /// </summary>
+    private bool IsReferenceToBuffer(ExpressionSyntax expression, ISymbol symbol)
+    {
+        var current = ExpressionContext.Unwrap(expression);
+
+        for (var depth = 0; depth < 3; depth++)
+        {
+            if (IsReferenceTo(current, symbol))
+            {
+                return true;
+            }
+
+            switch (current)
+            {
+                case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access }
+                    when access.Name.Identifier.ValueText is "AsSpan" or "AsMemory" or "Slice":
+                    current = ExpressionContext.Unwrap(access.Expression);
+                    continue;
+
+                case MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Span" or "Memory" } member:
+                    current = ExpressionContext.Unwrap(member.Expression);
+                    continue;
+
+                default:
+                    return false;
+            }
+        }
+
+        return false;
+    }
 
     private static bool HasValues(InitializerExpressionSyntax? initializer)
         => initializer is { Expressions.Count: > 0 };

@@ -95,12 +95,22 @@ public static class KeyMaterial
             && CryptoTypeTable.IsInCryptographyNamespace(symbol);
     }
 
+    /// <summary>
+    /// Parametrenin tipi, bildiriminde bir tip parametresi mi? (<c>Dictionary&lt;TKey,
+    /// TValue&gt;.Add(TKey key, ...)</c>, <c>OrderBy(Func&lt;T, TKey&gt; keySelector)</c>)
+    /// Buradaki "key" sözlük/sıralama anahtarıdır: kriptografik anahtar parametreleri
+    /// her zaman somut tiptedir (byte[], string, Span&lt;byte&gt;).
+    /// </summary>
+    public static bool IsGenericCollectionParameter(IParameterSymbol parameter)
+        => parameter.OriginalDefinition.Type.TypeKind == TypeKind.TypeParameter;
+
     /// <summary>Parametre, bir kripto API'sinde anahtar malzemesi mi? (key, rgbIV, salt, password)</summary>
     public static bool IsCryptoKeyParameter(IParameterSymbol parameter)
     {
         var owner = parameter.ContainingSymbol;
 
-        return IsKeyMaterialName(parameter.Name)
+        return !IsGenericCollectionParameter(parameter)
+            && IsKeyMaterialName(parameter.Name)
             && IsSecretCarryingType(parameter.Type)
             && owner is not null
             && CryptoTypeTable.IsFrameworkSymbol(owner)
@@ -109,16 +119,61 @@ public static class KeyMaterial
 
     /// <summary>
     /// Ad anahtar malzemesi gösteriyor mu? Ölçü/kimlik sözcükleri (KeySize, keyName,
-    /// tokenCount) anahtarın kendisi değil, onunla ilgili bir sayı/etiket olduğu için ayıklanır.
+    /// tokenCount) anahtarın kendisi değil onunla ilgili bir sayı/etiket olduğu için,
+    /// kriptografi dışı nitelemeler (answerKey, cacheKey, primaryKey) ise farklı bir
+    /// "anahtar" anlamı taşıdığı için ayıklanır.
     /// </summary>
     public static bool IsKeyMaterialName(string name)
-        => NameSegments.Matches(name, NameSegments.KeyMaterial)
-           && !NameSegments.Matches(name, NameSegments.Measurement);
+        => NameSegments.HeadMatches(name, NameSegments.KeyMaterial) && !IsExcludedName(name);
 
     /// <summary>Ad, güvenlik amacıyla üretilmiş bir değer gösteriyor mu? (token, otp, parola)</summary>
     public static bool IsSecurityValueName(string name)
-        => NameSegments.Matches(name, NameSegments.SecurityPurpose)
-           && !NameSegments.Matches(name, NameSegments.Measurement);
+        => NameSegments.HeadMatches(name, NameSegments.SecurityPurpose) && !IsExcludedName(name);
+
+    /// <summary>Ad, koda gömülü sır olarak bildirilmiş bir değer gösteriyor mu?</summary>
+    public static bool IsEmbeddedSecretName(string name)
+        => NameSegments.HeadMatches(name, NameSegments.EmbeddedSecret) && !IsExcludedName(name);
+
+    /// <summary>
+    /// <paramref name="name"/> adlı bir güvenlik değeri bu tipte tutulabilir mi?
+    /// Anahtar/IV/salt yalnızca metin ya da bayt dizisi olarak anlamlıdır; tek
+    /// kullanımlık kod, PIN ve sayısal token ise tam sayı olabilir. Böylece
+    /// sıralama için kullanılan <c>int key</c> güvenlik hedefi sayılmaz.
+    /// Koleksiyonlar, nesneler ve bool hiçbir durumda hedef değildir.
+    /// </summary>
+    public static bool IsSecurityValueType(ITypeSymbol? type, string name)
+    {
+        if (type is null)
+        {
+            return false;
+        }
+
+        if (IsSecretCarryingType(type))
+        {
+            return true;
+        }
+
+        if (!NameSegments.Matches(name, NameSegments.NumericSecurityValue))
+        {
+            return false;
+        }
+
+        if (type.SpecialType is SpecialType.System_Int32
+            or SpecialType.System_Int64
+            or SpecialType.System_UInt32
+            or SpecialType.System_UInt64
+            or SpecialType.System_Int16
+            or SpecialType.System_UInt16)
+        {
+            return true;
+        }
+
+        return type.Name == "Guid" && type.ContainingNamespace?.ToDisplayString() == "System";
+    }
+
+    private static bool IsExcludedName(string name)
+        => NameSegments.Matches(name, NameSegments.Measurement)
+           || NameSegments.Matches(name, NameSegments.NonSecurityQualifier);
 
     /// <summary>Tip bir sır/anahtar taşıyabilir mi? (byte[], string, char[], Span&lt;byte&gt;)</summary>
     public static bool IsSecretCarryingType(ITypeSymbol? type)
@@ -141,10 +196,49 @@ public static class KeyMaterial
         return IsByteSpanLike(type);
     }
 
+    /// <summary>
+    /// Sır değerini taşıyabilen her tip: sır taşıyan tiplerin yanında bayt/karakter
+    /// dizileri (<c>IEnumerable&lt;byte&gt;</c>, <c>List&lt;char&gt;</c>). LINQ zincirleriyle
+    /// kurulan anahtarları izleyebilmek için gerekiyor.
+    /// </summary>
+    public static bool CanCarrySecretValue(ITypeSymbol? type)
+    {
+        if (IsSecretCarryingType(type))
+        {
+            return true;
+        }
+
+        if (type is null)
+        {
+            return false;
+        }
+
+        foreach (var candidate in type.AllInterfaces.Append(type as INamedTypeSymbol))
+        {
+            if (candidate is { IsGenericType: true, Name: "IEnumerable" }
+                && candidate.ContainingNamespace?.ToDisplayString() == "System.Collections.Generic"
+                && candidate.TypeArguments.Length == 1
+                && candidate.TypeArguments[0].SpecialType
+                    is SpecialType.System_Byte or SpecialType.System_Char)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>İçeriği çağrılan metot tarafından doldurulabilecek bir tampon mu?</summary>
     public static bool IsMutableBufferType(ITypeSymbol? type)
     {
         if (type is IArrayTypeSymbol)
+        {
+            return true;
+        }
+
+        // Buffer.BlockCopy(Array src, ..., Array dst, ...) ve Array.Copy parametreleri
+        // somut dizi tipinde değil, System.Array tipindedir.
+        if (type?.SpecialType == SpecialType.System_Array)
         {
             return true;
         }

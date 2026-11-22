@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using CryptoScan.Core.Model;
 using CryptoScan.Core.Rules.Analysis;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace CryptoScan.Core.Rules;
@@ -71,7 +72,10 @@ public sealed class WeakRandomnessRule : ICryptoRule
                     when KeyMaterial.IsSecurityValueName(declarator.Identifier.ValueText):
                 {
                     if (context.SemanticModel.GetDeclaredSymbol(declarator, context.CancellationToken)
-                        is { } symbol)
+                        is { } symbol
+                        && KeyMaterial.IsSecurityValueType(
+                            TypeOf(symbol),
+                            declarator.Identifier.ValueText))
                     {
                         Inspect(
                             context,
@@ -88,7 +92,8 @@ public sealed class WeakRandomnessRule : ICryptoRule
                     when KeyMaterial.IsSecurityValueName(property.Identifier.ValueText):
                 {
                     if (context.SemanticModel.GetDeclaredSymbol(property, context.CancellationToken)
-                        is { } symbol)
+                        is { } symbol
+                        && KeyMaterial.IsSecurityValueType(symbol.Type, property.Identifier.ValueText))
                     {
                         Inspect(
                             context,
@@ -102,7 +107,11 @@ public sealed class WeakRandomnessRule : ICryptoRule
                 }
 
                 case MethodDeclarationSyntax method
-                    when KeyMaterial.IsSecurityValueName(method.Identifier.ValueText):
+                    when KeyMaterial.IsSecurityValueName(method.Identifier.ValueText)
+                         && KeyMaterial.IsSecurityValueType(
+                             context.SemanticModel
+                                 .GetDeclaredSymbol(method, context.CancellationToken)?.ReturnType,
+                             method.Identifier.ValueText):
                 {
                     foreach (var returned in ReturnedExpressions(method))
                     {
@@ -112,6 +121,28 @@ public sealed class WeakRandomnessRule : ICryptoRule
                             resolver.Resolve(returned),
                             method.Identifier.ValueText,
                             returned);
+                    }
+
+                    break;
+                }
+
+                // user.PasswordResetToken = ... / new Credentials { Token = ... }
+                case AssignmentExpressionSyntax assignment
+                    when assignment.IsKind(SyntaxKind.SimpleAssignmentExpression):
+                {
+                    var target = context.SemanticModel
+                        .GetSymbolInfo(assignment.Left, context.CancellationToken).Symbol;
+
+                    if (target is not null
+                        && KeyMaterial.IsSecurityValueName(target.Name)
+                        && KeyMaterial.IsSecurityValueType(TypeOf(target), target.Name))
+                    {
+                        Inspect(
+                            context,
+                            randomType,
+                            resolver.Resolve(assignment.Right, assignment),
+                            target.Name,
+                            assignment);
                     }
 
                     break;
@@ -149,7 +180,9 @@ public sealed class WeakRandomnessRule : ICryptoRule
         foreach (var argument in argumentList.Arguments)
         {
             if (ArgumentBinding.Parameter(method, argument) is { } parameter
-                && KeyMaterial.IsSecurityValueName(parameter.Name))
+                && !KeyMaterial.IsGenericCollectionParameter(parameter)
+                && KeyMaterial.IsSecurityValueName(parameter.Name)
+                && KeyMaterial.IsSecurityValueType(parameter.Type, parameter.Name))
             {
                 Inspect(
                     context,
@@ -171,23 +204,31 @@ public sealed class WeakRandomnessRule : ICryptoRule
     {
         foreach (var origin in origins)
         {
-            if (FindRandomCall(context, randomType, origin.Node) is not { } call)
+            if (FindRandomCall(context, randomType, origin.Node) is { } call)
             {
-                continue;
+                Report(context, call, target, sinkNode);
             }
-
-            var reportNode = (SyntaxNode?)ExpressionContext.SplitInvocation(call).Name ?? call;
-            var sinkLine = LineOf(sinkNode);
-            var callLine = LineOf(reportNode);
-
-            context.ReportOnce(
-                reportNode,
-                $"Güvenlik amaçlı değer ({target}) System.Random ile üretiliyor. System.Random "
-                + "kriptografik değildir: durumu gözlemlenebilir ve çıktısı öngörülebilir. "
-                + "RandomNumberGenerator.GetBytes/Fill (sayı için GetInt32) kullanın.",
-                "System.Random",
-                relatedLines: callLine == sinkLine ? null : new[] { sinkLine });
         }
+    }
+
+    /// <summary>Bulguyu Random çıktısının üretildiği satıra koyar.</summary>
+    private static void Report(
+        RuleContext context,
+        InvocationExpressionSyntax call,
+        string target,
+        SyntaxNode sinkNode)
+    {
+        var reportNode = (SyntaxNode?)ExpressionContext.SplitInvocation(call).Name ?? call;
+        var sinkLine = LineOf(sinkNode);
+        var callLine = LineOf(reportNode);
+
+        context.ReportOnce(
+            reportNode,
+            $"Güvenlik amaçlı değer ({target}) System.Random ile üretiliyor. System.Random "
+            + "kriptografik değildir: durumu gözlemlenebilir ve çıktısı öngörülebilir. "
+            + "RandomNumberGenerator.GetBytes/Fill (sayı için GetInt32) kullanın.",
+            "System.Random",
+            relatedLines: callLine == sinkLine ? null : new[] { sinkLine });
     }
 
     /// <summary>Düğümün içinde (ya da kendisinde) rastgele değer üreten bir Random çağrısı var mı?</summary>
@@ -238,6 +279,16 @@ public sealed class WeakRandomnessRule : ICryptoRule
             }
         }
     }
+
+    /// <summary>Sembolün değer tipi (alan, özellik, yerel değişken, parametre).</summary>
+    private static ITypeSymbol? TypeOf(ISymbol symbol) => symbol switch
+    {
+        ILocalSymbol local => local.Type,
+        IFieldSymbol field => field.Type,
+        IPropertySymbol property => property.Type,
+        IParameterSymbol parameter => parameter.Type,
+        _ => null,
+    };
 
     private static int LineOf(SyntaxNode node)
         => node.GetLocation().GetLineSpan().StartLinePosition.Line + 1;

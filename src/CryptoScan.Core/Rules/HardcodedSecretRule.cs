@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryptoScan.Core.Model;
 using CryptoScan.Core.Rules.Analysis;
 using Microsoft.CodeAnalysis;
@@ -9,25 +10,32 @@ namespace CryptoScan.Core.Rules;
 /// <summary>
 /// CRY003 — Koda gömülü anahtar/IV.
 ///
-/// Çalışma biçimi: önce anahtar malzemesinin <em>kullanıldığı</em> yerler bulunur
-/// (<see cref="KeyMaterial"/>: <c>aes.Key</c>, <c>aes.IV</c>, <c>new HMACSHA256(key)</c>,
-/// <c>new Rfc2898DeriveBytes(password, salt, ...)</c>, <c>CreateEncryptor(rgbKey, rgbIV)</c>),
-/// sonra oraya giden değer <see cref="ValueOriginResolver"/> ile geriye doğru izlenir.
-/// Bulgu, değerin kullanıldığı satıra değil <em>tanımlandığı</em> satıra konur —
-/// CLAUDE.md'deki konum sözleşmesi bu.
+/// İki yoldan bakar:
 ///
-/// Gömülü sayılan değerler:
-///   - sabit string/char değeri (const üzerinden gelen ad dahil, semantic model çözer),
-///   - değer listesi olan dizi (<c>new byte[] { 0x01, ... }</c>, <c>[1, 2, 3]</c>),
-///   - sabit string'den türetilenler (<c>Encoding.UTF8.GetBytes("...")</c>,
-///     <c>Convert.FromBase64String("...")</c>, <c>"..."u8</c>),
-///   - hiç doldurulmayan tampon (<c>new byte[16]</c>): tahmin edilebilir, tümü sıfır IV.
+/// 1. <b>Hedef üzerinden.</b> Anahtar malzemesinin kullanıldığı yerler
+///    (<see cref="KeyMaterial"/>: <c>aes.Key</c>, <c>aes.IV</c>,
+///    <c>new HMACSHA256(key)</c>, <c>CreateEncryptor(rgbKey, rgbIV)</c>,
+///    <c>new Rfc2898DeriveBytes(password, salt, ...)</c>) bulunur, oraya giden değer
+///    <see cref="ValueOriginResolver"/> ile geriye izlenir ve kaynağı koda gömülü bir
+///    değerse bildirilir. Bulgu, değerin kullanıldığı satıra değil tanımlandığı
+///    satıra konur — CLAUDE.md'deki konum sözleşmesi bu.
 ///
-/// Gömülü <em>sayılmayanlar</em>: parametreyle/ortamdan/yapılandırmadan gelen değerler,
-/// dosyadan okunanlar ve <c>RandomNumberGenerator</c> ile üretilenler.
+/// 2. <b>Bildirim üzerinden.</b> Kriptografiye dokunan dosyalarda, adı anahtar
+///    malzemesi belirten alan/özellik/metot bildirimleri (<c>const string Key</c>,
+///    <c>static readonly byte[] Iv</c>, <c>byte[] GetKey() => ...</c>) değerleri
+///    sabitse bildirilir; anahtar bu dosyada bir kripto API'sine bağlanmasa da
+///    koda gömülmüş olur.
 ///
-/// Ayrıca kriptografi yapan dosyalardaki <c>const</c>/<c>static readonly</c> sır
-/// bildirimleri, hedefe hiç bağlanmasalar da bildirilir.
+/// Gömülü sayılan değerler: sabit string/char; değer listesi olan dizi
+/// (<c>new byte[] { ... }</c>, <c>[1, 2, 3]</c>); sabit değerden türetilenler
+/// (<c>Encoding.UTF8.GetBytes("...")</c>, <c>Convert.FromBase64String("...")</c>,
+/// <c>"..."u8</c>); parçalarının tamamı sabit olan birleştirmeler
+/// (<c>Prefix + Suffix</c>, <c>string.Concat(...)</c>, <c>$"{A}{B}"</c>); boş değerler
+/// (<c>string.Empty</c>, <c>Array.Empty&lt;byte&gt;()</c>) ve hiç doldurulmayan
+/// tampon (<c>new byte[16]</c>) — son ikisi "tahmin edilebilir" olarak.
+///
+/// Gömülü <em>sayılmayanlar</em>: parametreyle, ortam değişkeniyle, yapılandırmayla
+/// ya da dosyadan gelen değerler ve <c>RandomNumberGenerator</c> ile üretilenler.
 /// </summary>
 public sealed class HardcodedSecretRule : ICryptoRule
 {
@@ -37,9 +45,12 @@ public sealed class HardcodedSecretRule : ICryptoRule
         /// <summary>Değer kaynak kodda sabit yazılmış.</summary>
         Literal,
 
-        /// <summary>Tampon hiç doldurulmamış: tümü sıfır, tahmin edilebilir.</summary>
+        /// <summary>Değer boş ya da hiç doldurulmamış: tahmin edilebilir.</summary>
         PredictableZero,
     }
+
+    /// <summary>Birleştirmeyi çözerken sonsuz döngüye girmemek için derinlik sınırı.</summary>
+    private const int MaxAssemblyDepth = 4;
 
     public string RuleId => "CRY003";
 
@@ -54,86 +65,152 @@ public sealed class HardcodedSecretRule : ICryptoRule
 
         foreach (var sink in sinks)
         {
+            var sinkLine = LineOf(sink.SinkNode);
+
             foreach (var origin in resolver.Resolve(sink.Value, sink.SinkNode))
             {
-                if (Classify(context, origin) is not { } kind)
+                if (Classify(context, resolver, origin) is not { } kind)
                 {
                     continue;
                 }
 
-                var sinkLine = LineOf(sink.SinkNode);
                 var originLine = LineOf(origin.Node);
 
                 context.ReportOnce(
                     origin.Node,
                     SinkMessage(kind, sink.Target),
                     sink.Algorithm,
-                    kind == SecretKind.PredictableZero ? Severity.High : DefaultSeverity,
+                    SeverityOf(kind),
                     originLine == sinkLine ? null : new[] { sinkLine });
             }
         }
 
-        // Kriptografi yapmayan dosyalarda "key"/"token" adlı sabitler genellikle
-        // ad/başlık/uç nokta olur; bağımsız sır taraması bu yüzden yalnızca
-        // kriptografiye dokunan dosyalarda çalışır.
-        if (sinks.Length > 0 || ImportsCryptography(context))
-        {
-            ReportDeclaredSecrets(context, resolver);
-        }
+        // Kriptografi yapmayan dosyalarda "key"/"secret" adlı metin sabitleri genellikle
+        // başlık/uç nokta/önbellek anahtarı olur; metin değerleri bu yüzden yalnızca
+        // kriptografiye dokunan dosyalarda bildirilir. Bayt/karakter dizisi biçimindeki
+        // anahtar malzemesi (anahtar sağlayıcı sınıfları) her dosyada bildirilir:
+        // "Key" adlı bir byte[] sabitinin kriptografi dışı bir anlamı yok.
+        ReportDeclaredSecrets(context, resolver, binaryOnly: sinks.Length == 0 && !ImportsCryptography(context));
     }
 
-    /// <summary>const / static readonly olarak bildirilmiş sır değerleri.</summary>
-    private void ReportDeclaredSecrets(RuleContext context, ValueOriginResolver resolver)
+    /// <summary>
+    /// Adı anahtar malzemesi belirten alan/özellik/metot bildirimleri.
+    /// <paramref name="binaryOnly"/> ise yalnızca bayt/karakter dizisi tipindeki
+    /// bildirimler incelenir (bkz. çağıran yerdeki gerekçe).
+    /// </summary>
+    private void ReportDeclaredSecrets(RuleContext context, ValueOriginResolver resolver, bool binaryOnly)
     {
-        foreach (var field in context.Root.DescendantNodes().OfType<FieldDeclarationSyntax>())
+        foreach (var node in context.Root.DescendantNodes())
         {
             context.CancellationToken.ThrowIfCancellationRequested();
 
-            var isConst = field.Modifiers.Any(SyntaxKind.ConstKeyword);
-            var isStaticReadOnly = field.Modifiers.Any(SyntaxKind.StaticKeyword)
-                && field.Modifiers.Any(SyntaxKind.ReadOnlyKeyword);
+            switch (node)
+            {
+                case FieldDeclarationSyntax field:
+                    foreach (var declarator in field.Declaration.Variables)
+                    {
+                        if (context.SemanticModel.GetDeclaredSymbol(declarator, context.CancellationToken)
+                            is IFieldSymbol symbol)
+                        {
+                            ReportDeclaration(
+                                context,
+                                resolver,
+                                declarator.Identifier.ValueText,
+                                symbol.Type,
+                                binaryOnly,
+                                () => resolver.ResolveSymbol(symbol));
+                        }
+                    }
 
-            if (!isConst && !isStaticReadOnly)
+                    break;
+
+                case PropertyDeclarationSyntax property:
+                    if (context.SemanticModel.GetDeclaredSymbol(property, context.CancellationToken)
+                        is IPropertySymbol propertySymbol)
+                    {
+                        ReportDeclaration(
+                            context,
+                            resolver,
+                            property.Identifier.ValueText,
+                            propertySymbol.Type,
+                            binaryOnly,
+                            () => resolver.ResolveSymbol(propertySymbol));
+                    }
+
+                    break;
+
+                // byte[] GetKey() => Convert.FromBase64String("..."); gibi sağlayıcılar:
+                // anahtar bu dosyada kullanılmasa da koda gömülüdür.
+                case MethodDeclarationSyntax method:
+                    if (context.SemanticModel.GetDeclaredSymbol(method, context.CancellationToken)
+                        is IMethodSymbol methodSymbol)
+                    {
+                        ReportDeclaration(
+                            context,
+                            resolver,
+                            method.Identifier.ValueText,
+                            methodSymbol.ReturnType,
+                            binaryOnly,
+                            () => ReturnedOrigins(resolver, method));
+                    }
+
+                    break;
+            }
+        }
+    }
+
+    private void ReportDeclaration(
+        RuleContext context,
+        ValueOriginResolver resolver,
+        string name,
+        ITypeSymbol type,
+        bool binaryOnly,
+        Func<ImmutableArray<ValueOrigin>> origins)
+    {
+        if (!KeyMaterial.IsEmbeddedSecretName(name) || !KeyMaterial.IsSecretCarryingType(type))
+        {
+            return;
+        }
+
+        if (binaryOnly && type is not IArrayTypeSymbol)
+        {
+            return;
+        }
+
+        foreach (var origin in origins())
+        {
+            if (Classify(context, resolver, origin) is not { } kind
+                || !IsConvincingSecret(context, origin, kind))
             {
                 continue;
             }
 
-            foreach (var declarator in field.Declaration.Variables)
-            {
-                var name = declarator.Identifier.ValueText;
-
-                if (!NameSegments.Matches(name, NameSegments.EmbeddedSecret)
-                    || NameSegments.Matches(name, NameSegments.Measurement))
-                {
-                    continue;
-                }
-
-                if (context.SemanticModel.GetDeclaredSymbol(declarator, context.CancellationToken)
-                        is not IFieldSymbol symbol
-                    || !KeyMaterial.IsSecretCarryingType(symbol.Type))
-                {
-                    continue;
-                }
-
-                foreach (var origin in resolver.ResolveSymbol(symbol))
-                {
-                    if (Classify(context, origin) is not { } kind
-                        || !IsConvincingSecret(context, origin, kind))
-                    {
-                        continue;
-                    }
-
-                    context.ReportOnce(
-                        origin.Node,
-                        DeclarationMessage(kind, name),
-                        severity: kind == SecretKind.PredictableZero ? Severity.High : DefaultSeverity);
-                }
-            }
+            context.ReportOnce(
+                origin.Node,
+                DeclarationMessage(kind, name),
+                severity: SeverityOf(kind));
         }
     }
 
+    private static ImmutableArray<ValueOrigin> ReturnedOrigins(
+        ValueOriginResolver resolver,
+        MethodDeclarationSyntax method)
+    {
+        var builder = ImmutableArray.CreateBuilder<ValueOrigin>();
+
+        foreach (var returned in ReturnedExpressions(method))
+        {
+            builder.AddRange(resolver.Resolve(returned));
+        }
+
+        return builder.ToImmutable();
+    }
+
     /// <summary>Kaynak, koda gömülü bir değer mi?</summary>
-    private static SecretKind? Classify(RuleContext context, ValueOrigin origin)
+    private static SecretKind? Classify(
+        RuleContext context,
+        ValueOriginResolver resolver,
+        ValueOrigin origin)
     {
         if (origin.Kind == ValueOriginKind.Allocation)
         {
@@ -145,19 +222,154 @@ public sealed class HardcodedSecretRule : ICryptoRule
             return null;
         }
 
+        if (IsEmptyValue(context, expression))
+        {
+            return SecretKind.PredictableZero;
+        }
+
+        return IsEmbeddedValue(context, resolver, expression, 0) ? SecretKind.Literal : null;
+    }
+
+    /// <summary>İfade sabit bir değer mi, yoksa tamamı sabit parçalardan mı kurulmuş?</summary>
+    private static bool IsEmbeddedValue(
+        RuleContext context,
+        ValueOriginResolver resolver,
+        ExpressionSyntax expression,
+        int depth)
+    {
         var constant = context.SemanticModel.GetConstantValue(expression, context.CancellationToken);
         if (constant is { HasValue: true, Value: string or char })
         {
-            return SecretKind.Literal;
+            return true;
         }
 
         if (expression.IsKind(SyntaxKind.Utf8StringLiteralExpression)
             || IsConstantValueCollection(context, expression))
         {
-            return SecretKind.Literal;
+            return true;
         }
 
-        return null;
+        return depth < MaxAssemblyDepth
+            && IsAssembledFromEmbeddedParts(context, resolver, expression, depth);
+    }
+
+    /// <summary>
+    /// Anahtar parçalardan kuruluyorsa (<c>Prefix + Suffix</c>, <c>string.Concat(a, b)</c>,
+    /// <c>$"{A}{B}"</c>, <c>a.Concat(b)</c>) ve parçaların hepsi koda gömülü ise, anahtar
+    /// da gömülüdür. Bulgu, parçaların tanımlandığı satırlara değil anahtarın kurulduğu
+    /// satıra konur: sorunun kaynağı o satırdaki birleştirmedir.
+    /// </summary>
+    private static bool IsAssembledFromEmbeddedParts(
+        RuleContext context,
+        ValueOriginResolver resolver,
+        ExpressionSyntax expression,
+        int depth)
+    {
+        var parts = AssemblyParts(context, expression);
+        if (parts.IsDefaultOrEmpty)
+        {
+            return false;
+        }
+
+        foreach (var part in parts)
+        {
+            var origins = resolver.Resolve(part);
+            if (origins.IsEmpty)
+            {
+                return false;
+            }
+
+            foreach (var origin in origins)
+            {
+                if (origin.Kind != ValueOriginKind.Expression
+                    || origin.Node is not ExpressionSyntax partExpression
+                    || !IsEmbeddedValue(context, resolver, partExpression, depth + 1))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Birleştirme ifadesinin parçaları; birleştirme değilse boş.</summary>
+    private static ImmutableArray<ExpressionSyntax> AssemblyParts(
+        RuleContext context,
+        ExpressionSyntax expression)
+    {
+        switch (expression)
+        {
+            case BinaryExpressionSyntax binary when binary.IsKind(SyntaxKind.AddExpression):
+                return ImmutableArray.Create(binary.Left, binary.Right);
+
+            case InterpolatedStringExpressionSyntax interpolated:
+            {
+                var holes = interpolated.Contents
+                    .OfType<InterpolationSyntax>()
+                    .Select(interpolation => interpolation.Expression)
+                    .ToImmutableArray();
+
+                // Deliği olmayan interpolasyon zaten sabittir (yukarıda yakalanır).
+                return holes;
+            }
+
+            case InvocationExpressionSyntax invocation:
+            {
+                if (context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol
+                    is not IMethodSymbol { Name: "Concat" or "Join" } method
+                    || !CryptoTypeTable.IsFrameworkSymbol(method))
+                {
+                    return ImmutableArray<ExpressionSyntax>.Empty;
+                }
+
+                var builder = ImmutableArray.CreateBuilder<ExpressionSyntax>();
+
+                if (ExpressionContext.SplitInvocation(invocation).Receiver is { } receiver
+                    && KeyMaterial.CanCarrySecretValue(
+                        context.SemanticModel.GetTypeInfo(receiver, context.CancellationToken).Type))
+                {
+                    builder.Add(receiver);
+                }
+
+                foreach (var argument in invocation.ArgumentList.Arguments)
+                {
+                    var type = context.SemanticModel
+                        .GetTypeInfo(argument.Expression, context.CancellationToken).Type;
+
+                    if (KeyMaterial.CanCarrySecretValue(type))
+                    {
+                        builder.Add(argument.Expression);
+                    }
+                }
+
+                return builder.Count > 0 ? builder.ToImmutable() : ImmutableArray<ExpressionSyntax>.Empty;
+            }
+
+            default:
+                return ImmutableArray<ExpressionSyntax>.Empty;
+        }
+    }
+
+    /// <summary>string.Empty, Array.Empty&lt;byte&gt;(), [] — boş, dolayısıyla tahmin edilebilir.</summary>
+    private static bool IsEmptyValue(RuleContext context, ExpressionSyntax expression)
+    {
+        switch (expression)
+        {
+            case CollectionExpressionSyntax { Elements.Count: 0 }:
+                return true;
+
+            case MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Empty" }:
+                return context.SemanticModel.GetSymbolInfo(expression, context.CancellationToken).Symbol
+                    is IFieldSymbol { IsStatic: true, ContainingType.SpecialType: SpecialType.System_String };
+
+            case InvocationExpressionSyntax invocation:
+                return context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol
+                    is IMethodSymbol { Name: "Empty", IsStatic: true, ContainingType.Name: "Array" or "Enumerable" };
+
+            default:
+                return false;
+        }
     }
 
     /// <summary>new byte[] { 1, 2, 3 }, new[] { 1, 2 }, [1, 2, 3] — hepsi sabit değerlerden mi?</summary>
@@ -210,9 +422,9 @@ public sealed class HardcodedSecretRule : ICryptoRule
     }
 
     /// <summary>
-    /// Bağımsız sır taramasında ek süzgeç: sır gibi görünmeyen metinler (adres,
-    /// boşluk içeren açıklama, çok kısa değer) bildirilmez. Hedefe bağlı bulgularda
-    /// bu süzgeç uygulanmaz; orada değerin anahtar olarak kullanıldığı zaten belli.
+    /// Bildirim taramasında ek süzgeç: sır gibi görünmeyen metinler (adres, boşluk
+    /// içeren açıklama, çok kısa değer) bildirilmez. Hedefe bağlı bulgularda bu süzgeç
+    /// uygulanmaz; orada değerin anahtar olarak kullanıldığı zaten belli.
     /// </summary>
     private static bool IsConvincingSecret(RuleContext context, ValueOrigin origin, SecretKind kind)
     {
@@ -232,14 +444,42 @@ public sealed class HardcodedSecretRule : ICryptoRule
             && !text.Any(char.IsWhiteSpace);
     }
 
+    private static IEnumerable<ExpressionSyntax> ReturnedExpressions(MethodDeclarationSyntax method)
+    {
+        if (method.ExpressionBody is { } expressionBody)
+        {
+            yield return expressionBody.Expression;
+            yield break;
+        }
+
+        if (method.Body is null)
+        {
+            yield break;
+        }
+
+        foreach (var statement in method.Body
+                     .DescendantNodes(node => node is not AnonymousFunctionExpressionSyntax
+                         and not LocalFunctionStatementSyntax)
+                     .OfType<ReturnStatementSyntax>())
+        {
+            if (statement.Expression is { } expression)
+            {
+                yield return expression;
+            }
+        }
+    }
+
+    private static Severity SeverityOf(SecretKind kind)
+        => kind == SecretKind.PredictableZero ? Severity.High : Severity.Critical;
+
     private static int LineOf(SyntaxNode node)
         => node.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
 
     private static string SinkMessage(SecretKind kind, string target) => kind switch
     {
         SecretKind.PredictableZero =>
-            $"Anahtar malzemesi ({target}) tahmin edilebilir: tampon hiç doldurulmadığı için "
-            + "tümü sıfır. RandomNumberGenerator.Fill/GetBytes ile kriptografik rastgele değer üretin.",
+            $"Anahtar malzemesi ({target}) tahmin edilebilir: değer boş ya da hiç doldurulmamış "
+            + "(tümü sıfır). RandomNumberGenerator.Fill/GetBytes ile kriptografik rastgele değer üretin.",
 
         _ =>
             $"Anahtar malzemesi ({target}) koda gömülü. Kaynak koda erişen herkes anahtarı görür "
@@ -250,11 +490,11 @@ public sealed class HardcodedSecretRule : ICryptoRule
     private static string DeclarationMessage(SecretKind kind, string name) => kind switch
     {
         SecretKind.PredictableZero =>
-            $"\"{name}\" sabiti tümü sıfır bir tampon: tahmin edilebilir anahtar malzemesi. "
+            $"\"{name}\" tahmin edilebilir bir anahtar malzemesi veriyor: değer boş ya da tümü sıfır. "
             + "RandomNumberGenerator ile üretilen değer kullanın.",
 
         _ =>
-            $"\"{name}\" sabiti koda gömülü bir sır. Kaynak kod sır saklamak için uygun değil; "
+            $"\"{name}\" koda gömülü bir sır veriyor. Kaynak kod sır saklamak için uygun değil; "
             + "değeri ortam değişkeninden, yapılandırmadan ya da bir anahtar kasasından okuyun.",
     };
 

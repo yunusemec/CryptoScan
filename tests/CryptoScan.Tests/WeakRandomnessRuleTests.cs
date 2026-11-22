@@ -294,4 +294,157 @@ public class WeakRandomnessRuleTests
 
         Assert.Empty(TestScan.RunRule("CRY004", source));
     }
+
+    [Fact]
+    public void RandomValueAssignedToASecurityNamedProperty_IsReported()
+    {
+        const string source = """
+            using System;
+
+            namespace Sample;
+
+            public sealed class User
+            {
+                public string ResetToken { get; set; } = string.Empty;
+            }
+
+            public static class PasswordReset
+            {
+                public static void Start(User user)
+                {
+                    var random = new Random();
+                    user.ResetToken = random.Next(100000, 999999).ToString();
+                }
+            }
+            """;
+
+        var finding = TestScan.Single("CRY004", source);
+
+        Assert.Equal(TestScan.LineOf(source, "user.ResetToken = random.Next"), finding.Line);
+    }
+
+    [Fact]
+    public void ShufflingAnAnswerKey_IsNotReported()
+    {
+        // "answerKey" kriptografik anahtar degil; karistirma da guvenlik amaci tasimiyor.
+        const string source = """
+            using System;
+
+            namespace Sample;
+
+            public static class Quiz
+            {
+                public static void Shuffle(string[] answerKey)
+                {
+                    var random = new Random();
+
+                    for (var index = answerKey.Length - 1; index > 0; index--)
+                    {
+                        var target = random.Next(index + 1);
+                        (answerKey[index], answerKey[target]) = (answerKey[target], answerKey[index]);
+                    }
+                }
+            }
+            """;
+
+        Assert.Empty(TestScan.RunRule("CRY004", source));
+    }
+
+    [Fact]
+    public void SecureTokenWithRandomBackoffInTheSameType_IsNotReported()
+    {
+        // Ayni sinifta hem CSPRNG ile token uretimi hem de Random ile bekleme
+        // suresi olabilir: belirleyici olan sinifin/metodun adi degil, degerin
+        // nereye gittigidir.
+        const string source = """
+            using System;
+            using System.Security.Cryptography;
+            using System.Threading;
+            using System.Threading.Tasks;
+
+            namespace Sample;
+
+            public sealed class ApiTokenFactory
+            {
+                private readonly Random _backoff = new();
+
+                public string CreateToken() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+
+                public async Task<string> CreateWithRetryAsync(int attempts)
+                {
+                    for (var attempt = 1; attempt < attempts; attempt++)
+                    {
+                        await Task.Delay(TimeSpan.FromMilliseconds(_backoff.Next(50, 250)));
+                    }
+
+                    return CreateToken();
+                }
+            }
+            """;
+
+        Assert.Empty(TestScan.RunRule("CRY004", source));
+    }
+
+    [Fact]
+    public void DictionaryKeyArgument_IsNotTreatedAsKeyMaterial()
+    {
+        // Dictionary<TKey, TValue>.Add(TKey key, ...): buradaki "key" sozluk
+        // anahtari; kriptografik anahtar parametreleri somut tiptedir.
+        const string source = """
+            using System;
+            using System.Collections.Generic;
+
+            namespace Sample;
+
+            public static class Quiz
+            {
+                public static Dictionary<string, string> Randomize(IEnumerable<string> questions)
+                {
+                    var random = new Random();
+                    var shuffled = new Dictionary<string, string>();
+
+                    foreach (var question in questions)
+                    {
+                        shuffled.Add(random.Next().ToString(), question);
+                    }
+
+                    return shuffled;
+                }
+            }
+            """;
+
+        Assert.Empty(TestScan.RunRule("CRY004", source));
+    }
+
+    [Fact]
+    public void IntegerSortKeyIsNotASecurityValue()
+    {
+        // Kriptografik anahtar hicbir zaman tek bir sayi degildir: "int key"
+        // siralama anahtaridir, anahtar malzemesi degil.
+        const string source = """
+            using System;
+            using System.Collections.Generic;
+
+            namespace Sample;
+
+            public static class Quiz
+            {
+                public static List<string> Randomize(List<string> questions)
+                {
+                    var random = new Random();
+                    var ordered = new SortedList<int, string>();
+
+                    foreach (var question in questions)
+                    {
+                        var key = random.Next();
+                        ordered.Add(key, question);
+                    }
+
+                    return new List<string>(ordered.Values);
+                }
+            }
+            """;
+
+        Assert.Empty(TestScan.RunRule("CRY004", source));
+    }
 }
