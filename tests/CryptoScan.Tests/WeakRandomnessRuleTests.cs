@@ -531,4 +531,74 @@ public class WeakRandomnessRuleTests
 
         Assert.Empty(TestScan.RunRule("CRY004", source));
     }
+
+    [Fact]
+    public void TokenBuiltThroughCharArrayAndStringConstructor_IsReported()
+    {
+        // Akis: _source.Next -> chars[i] = ... -> new string(chars) -> "ak_" + ...
+        // -> guvenlik adli metodun donusu. Dizi degeri tasir, new string(char[])
+        // ve birlestirme de deger tasiyicisidir.
+        const string source = """
+            using System;
+
+            namespace Sample;
+
+            public sealed class ApiKeyIssuer
+            {
+                private const string Alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
+
+                private readonly Random _source;
+
+                public ApiKeyIssuer(Random source) => _source = source;
+
+                public string IssueApiKey()
+                {
+                    var chars = new char[24];
+
+                    for (var index = 0; index < chars.Length; index++)
+                    {
+                        chars[index] = Alphabet[_source.Next(Alphabet.Length)];
+                    }
+
+                    return "ak_" + new string(chars);
+                }
+            }
+            """;
+
+        var finding = TestScan.Single("CRY004", source);
+
+        Assert.Equal(
+            TestScan.LineOf(source, "chars[index] = Alphabet[_source.Next(Alphabet.Length)];"),
+            finding.Line);
+    }
+
+    [Fact]
+    public void NonSecurityTextBuiltTheSameWay_IsNotReported()
+    {
+        // Ayni kurulum, guvenlik amaci tasimayan bir hedef: bulgu yok.
+        const string source = """
+            using System;
+
+            namespace Sample;
+
+            public static class Placeholders
+            {
+                private const string Alphabet = "abcdefghijklmnopqrstuvwxyz";
+
+                public static string BuildSampleLabel(Random random)
+                {
+                    var chars = new char[8];
+
+                    for (var index = 0; index < chars.Length; index++)
+                    {
+                        chars[index] = Alphabet[random.Next(Alphabet.Length)];
+                    }
+
+                    return "label_" + new string(chars);
+                }
+            }
+            """;
+
+        Assert.Empty(TestScan.RunRule("CRY004", source));
+    }
 }

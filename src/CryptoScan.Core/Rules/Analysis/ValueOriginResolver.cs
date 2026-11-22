@@ -163,6 +163,9 @@ public sealed class ValueOriginResolver
     /// <summary>İzlenmiş takma adlar (aynı tamponu gösteren yerel değişkenler).</summary>
     private readonly HashSet<ISymbol> _aliases = new(SymbolEqualityComparer.Default);
 
+    /// <summary>Birleştirme parçalarına inilsin mi? (bkz. <see cref="Reset"/>)</summary>
+    private bool _followConcatenation;
+
     public ValueOriginResolver(RuleContext context)
     {
         _context = context;
@@ -185,23 +188,42 @@ public sealed class ValueOriginResolver
     /// <paramref name="sinkNode"/> verilirse (değerin tüketildiği çağrı), o çağrı
     /// tampon dolduran bir üretici sayılmaz.
     /// </summary>
-    public ImmutableArray<ValueOrigin> Resolve(ExpressionSyntax expression, SyntaxNode? sinkNode = null)
+    public ImmutableArray<ValueOrigin> Resolve(
+        ExpressionSyntax expression,
+        SyntaxNode? sinkNode = null,
+        bool followConcatenation = false)
     {
-        _visited.Clear();
-        _aliases.Clear();
+        Reset(followConcatenation);
         var results = new List<ValueOrigin>();
         ResolveExpression(expression, sinkNode, 0, results);
         return Normalize(results);
     }
 
     /// <summary>Bir sembole (yerel değişken, alan, özellik, parametre) yazılan değerlerin kaynakları.</summary>
-    public ImmutableArray<ValueOrigin> ResolveSymbol(ISymbol symbol, SyntaxNode? sinkNode = null)
+    public ImmutableArray<ValueOrigin> ResolveSymbol(
+        ISymbol symbol,
+        SyntaxNode? sinkNode = null,
+        bool followConcatenation = false)
     {
-        _visited.Clear();
-        _aliases.Clear();
+        Reset(followConcatenation);
         var results = new List<ValueOrigin>();
         ResolveSymbolProducers(symbol, sinkNode, 0, results);
         return Normalize(results);
+    }
+
+    /// <summary>
+    /// <paramref name="followConcatenation"/>: birleştirme (<c>a + b</c>) parçalarına
+    /// inilsin mi? CRY004 için gerekli — değer <c>"ak_" + new string(chars)</c> gibi
+    /// kurulduğunda rastgeleliğin kaynağına parçalar üzerinden ulaşılır. CRY003 ise
+    /// birleştirmeyi tek bir "montaj" kaynağı olarak görmek ister (bulgu, parçaların
+    /// bildirim satırlarına değil anahtarın kurulduğu satıra konur), bu yüzden
+    /// varsayılan kapalı.
+    /// </summary>
+    private void Reset(bool followConcatenation)
+    {
+        _visited.Clear();
+        _aliases.Clear();
+        _followConcatenation = followConcatenation;
     }
 
     /// <summary>
@@ -263,6 +285,50 @@ public sealed class ValueOriginResolver
                 ResolveExpression(coalesce.Left, sink, depth + 1, results);
                 ResolveExpression(coalesce.Right, sink, depth + 1, results);
                 return;
+
+            // "ak_" + new string(chars): parçalardan biri değeri getiriyor.
+            case BinaryExpressionSyntax concatenation
+                when _followConcatenation && concatenation.IsKind(SyntaxKind.AddExpression):
+            {
+                var before = results.Count;
+                ResolveExpression(concatenation.Left, sink, depth + 1, results);
+                ResolveExpression(concatenation.Right, sink, depth + 1, results);
+
+                if (results.Count == before)
+                {
+                    results.Add(new ValueOrigin(concatenation, ValueOriginKind.Expression));
+                }
+
+                return;
+            }
+
+            // new string(chars): değer karakter dizisinden geliyor, nesne oluşturma
+            // değeri taşıyor. (new string('x', 8) gibi sabit kurulumlar da izlenir.)
+            case BaseObjectCreationExpressionSyntax creation
+                when _context.SemanticModel.GetTypeInfo(creation, _context.CancellationToken).Type
+                    is { SpecialType: SpecialType.System_String }:
+            {
+                var before = results.Count;
+
+                foreach (var argument in creation.ArgumentList?.Arguments
+                         ?? default(SeparatedSyntaxList<ArgumentSyntax>))
+                {
+                    var type = _context.SemanticModel
+                        .GetTypeInfo(argument.Expression, _context.CancellationToken).Type;
+
+                    if (KeyMaterial.CanCarrySecretValue(type))
+                    {
+                        ResolveExpression(argument.Expression, sink, depth + 1, results);
+                    }
+                }
+
+                if (results.Count == before)
+                {
+                    results.Add(new ValueOrigin(creation, ValueOriginKind.Expression));
+                }
+
+                return;
+            }
 
             case SwitchExpressionSyntax switchExpression:
                 foreach (var arm in switchExpression.Arms)

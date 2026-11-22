@@ -19,7 +19,7 @@ Sonraki aşamalar corpus'tan alınan geri bildirimle iyileştirilmiş sonuçlard
 |---|---:|---:|---:|---:|---:|---:|
 | 1. Kör ilk ölçüm (corpus hiç görülmeden) | 39 | 1 | 5 | 0.975 | 0.886 | **0.929** |
 | 2. M2 içi düzeltmeler (yine körlemesine, yalnızca ölçüm çıktısıyla) | 41 | 1 | 3 | 0.976 | 0.932 | **0.953** |
-| 3. Corpus teşhisiyle yapılan düzeltmeler | 42 | 0 | 2 | 1.000 | 0.955 | **0.977** |
+| 3. Corpus teşhisiyle yapılan düzeltmeler | 43 | 0 | 1 | 1.000 | 0.977 | **0.989** |
 
 ### Kural bazında
 
@@ -28,10 +28,10 @@ Sonraki aşamalar corpus'tan alınan geri bildirimle iyileştirilmiş sonuçlard
 | CRY001 — eski/kırık algoritma | 1.000 | 1.000 | 12 / 0 / 0 | 1.000 | 1.000 | **1.000** |
 | CRY002 — güvensiz şifreleme modu | 1.000 | 1.000 | 8 / 0 / 0 | 1.000 | 1.000 | **1.000** |
 | CRY003 — koda gömülü anahtar/IV | 0.824 | 0.900 | 9 / 0 / 1 | 1.000 | 0.900 | **0.947** |
-| CRY004 — zayıf rastgelelik | 0.727 | 0.800 | 5 / 0 / 1 | 1.000 | 0.833 | **0.909** |
+| CRY004 — zayıf rastgelelik | 0.727 | 0.800 | 6 / 0 / 0 | 1.000 | 1.000 | **1.000** |
 | CRY005 — kuantuma dayanıksız asimetrik | 1.000 | 1.000 | 8 / 0 / 0 | 1.000 | 1.000 | **1.000** |
 
-Birim testleri: 130 test, hepsi geçiyor. Corpus `tests/CorpusBuild` ile temiz derleniyor
+Birim testleri: 132 test, hepsi geçiyor. Corpus `tests/CorpusBuild` ile temiz derleniyor
 (semantik çözümlemenin geçerli olması buna bağlı).
 
 ## Corpus artık bir geliştirme kümesidir
@@ -77,27 +77,30 @@ yazıldı:
    sayı/bool/enum ise anahtarı tahmin edilemez yapmaz. En az bir parçanın gerçekten koda
    gömülü olması aranıyor; dışarıdan gelen bir sırla birleştirme bulgu üretmiyor.
 
+5. **Dizi elemanı, `new string(char[])` ve birleştirme değer taşır.** Karakter karakter
+   kurulan bir değerin akışı artık uçtan uca izleniyor:
+   `_source.Next(...)` → `chars[i] = ...` → `new string(chars)` → `"ak_" + ...` →
+   güvenlik adlı metodun dönüşü. Birleştirme parçalarına inme yalnızca CRY004 için
+   açık; CRY003 birleştirmeyi tek bir "montaj" kaynağı olarak görmeye devam ediyor,
+   çünkü bulgusunu parçaların bildirim satırlarına değil anahtarın kurulduğu satıra
+   koyuyor.
+
 Yan düzeltme: statik çağrılarda (`string.Format`, `string.Concat`) "alıcı" bir değer değil
 tip adıdır; parça listesine alınmamalı.
 
-## Açık kalan iki fark
+## Açık kalan tek fark
 
-Her ikisi de kaçırılan (FN); yanlış pozitif kalmadı.
+Yanlış pozitif yok; bir kaçırılan (FN) kaldı.
 
-- **`CRY003/KeyConcatAndZeroIv.cs:17`** — dosyadaki diğer etiket(ler) yakalandı.
-  Tanınan birleştirme biçimleri: string `+`, `$"..."` interpolasyonu, `string.Concat`,
-  `string.Join`, `string.Format`, `Enumerable.Concat`. 17. satırdaki anahtar bunların
-  dışında bir biçimde kuruluyor (ör. `StringBuilder` ile, bayt dizisi kopyalayarak ya da
-  bir döngüde) veya değişken parçası düşük entropili saymadığımız bir tipte.
-- **`CRY004/InjectedRandomApiToken.cs:20`** — `Random` çıktısı, kuralın tanıdığı güvenlik
-  hedeflerinden hiçbirine bağlanamıyor. Hedefler: kripto API'lerinin anahtar malzemesi
-  girdileri; adı güvenlik değeri belirten değişken/alan/özellik/metot/parametre; böyle bir
-  hedefe yapılan atama. Hedefin adı baş ad kuralına takılıyor olabilir
-  (`PickTokenColour` bir renktir, token değil; aynı kural `CreateTokenForUser` gibi
-  adları da eler).
-
-İkisi için de gereken bilgi aynı: **o satırdaki değer hangi ifadeyle kuruluyor ve hangi
-isimli hedefe gidiyor?**
+**`CRY003/KeyConcatAndZeroIv.cs:17`** — tarayıcının bu dosyadaki tek bulgusu 20. satırda
+(sıfır IV, `aes.IV` hedefi). 9./10. satırlardaki `const` bildirimlerine bulgu konmuyor;
+yani "bulgu const satırına kayıyor, etiket ise birleştirme satırında" türünden bir
+tutarsızlık yok — `KeyDerivedFromConstField`'daki etiket yerleşimiyle çelişen bir durum
+oluşmuyor ve corpus'ta düzeltme gerekmedi. 17. satırdaki birleştirilmiş anahtar ise
+hiçbir biçimde bildirilmiyor: tanınan birleştirme biçimleri (string `+`, `$"..."`,
+`string.Concat`, `string.Join`, `string.Format`, `Enumerable.Concat`) dışında bir yolla
+kuruluyor ya da değişken parçası düşük entropili saymadığımız bir tipte (sayı/bool/enum
+dışında). Gereken bilgi: **17. satırdaki anahtar hangi ifadeyle kuruluyor?**
 
 ## Kuralların tespit yüzeyi (özet)
 

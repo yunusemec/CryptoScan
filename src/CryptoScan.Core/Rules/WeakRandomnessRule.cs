@@ -58,7 +58,7 @@ public sealed class WeakRandomnessRule : ICryptoRule
         // 1) Kriptografi API'lerinin anahtar malzemesi girdileri.
         foreach (var sink in KeyMaterial.Collect(context))
         {
-            Inspect(context, randomType, resolver.Resolve(sink.Value, sink.SinkNode), sink.Target, sink.SinkNode);
+            Inspect(context, randomType, resolver.Resolve(sink.Value, sink.SinkNode, followConcatenation: true), sink.Target, sink.SinkNode);
         }
 
         // 2-4) Adı güvenlik amacı belirten bildirimler, dönüşler ve argümanlar.
@@ -80,7 +80,7 @@ public sealed class WeakRandomnessRule : ICryptoRule
                         Inspect(
                             context,
                             randomType,
-                            resolver.ResolveSymbol(symbol),
+                            resolver.ResolveSymbol(symbol, followConcatenation: true),
                             declarator.Identifier.ValueText,
                             declarator);
                     }
@@ -98,7 +98,7 @@ public sealed class WeakRandomnessRule : ICryptoRule
                         Inspect(
                             context,
                             randomType,
-                            resolver.ResolveSymbol(symbol),
+                            resolver.ResolveSymbol(symbol, followConcatenation: true),
                             property.Identifier.ValueText,
                             property);
                     }
@@ -118,7 +118,7 @@ public sealed class WeakRandomnessRule : ICryptoRule
                         Inspect(
                             context,
                             randomType,
-                            resolver.Resolve(returned),
+                            resolver.Resolve(returned, followConcatenation: true),
                             method.Identifier.ValueText,
                             returned);
                     }
@@ -140,7 +140,7 @@ public sealed class WeakRandomnessRule : ICryptoRule
                         Inspect(
                             context,
                             randomType,
-                            resolver.Resolve(assignment.Right, assignment),
+                            resolver.Resolve(assignment.Right, assignment, followConcatenation: true),
                             target.Name,
                             assignment);
                     }
@@ -187,7 +187,7 @@ public sealed class WeakRandomnessRule : ICryptoRule
                 Inspect(
                     context,
                     randomType,
-                    resolver.Resolve(argument.Expression, callNode),
+                    resolver.Resolve(argument.Expression, callNode, followConcatenation: true),
                     parameter.Name,
                     callNode);
             }
