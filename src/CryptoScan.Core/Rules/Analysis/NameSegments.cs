@@ -222,7 +222,13 @@ public static class NameSegments
         "chars",
         "material",
         "blob",
-        "raw");
+        "raw",
+        // Baş adı değiştirmeyen çağrı/uygulama ekleri: CreateTokenAsync bir token üretir.
+        "async",
+        "task",
+        "core",
+        "impl",
+        "internal");
 
     /// <summary>
     /// Adın <em>baş adı</em> (İngilizce bileşik adlarda son parça) sözcük kümesinde mi?

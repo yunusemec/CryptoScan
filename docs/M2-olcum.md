@@ -9,79 +9,95 @@ dotnet run --project tools/Evaluate -- tests/Corpus
 Corpus: 45 dosya, 44 etiket, 15 temiz (`// EXPECT: NONE`) dosya.
 Eşleşme ölçütü: **aynı dosya + aynı kural + aynı satır** (yalnızca birincil konum).
 
-## Skor tablosu
+## Ölçüm üç aşamada ilerledi
 
-| Kural | Beklenen | Bulunan | TP | FP | FN | Kesinlik | Duyarlılık | F1 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| CRY001 — eski/kırık algoritma | 12 | 12 | 12 | 0 | 0 | 1.000 | 1.000 | 1.000 |
-| CRY002 — güvensiz şifreleme modu | 8 | 8 | 8 | 0 | 0 | 1.000 | 1.000 | 1.000 |
-| CRY003 — koda gömülü anahtar/IV | 10 | 10 | 9 | 1 | 1 | 0.900 | 0.900 | 0.900 |
-| CRY004 — zayıf rastgelelik | 6 | 4 | 4 | 0 | 2 | 1.000 | 0.667 | 0.800 |
-| CRY005 — kuantuma dayanıksız asimetrik | 8 | 8 | 8 | 0 | 0 | 1.000 | 1.000 | 1.000 |
-| **TOPLAM** | **44** | **42** | **41** | **1** | **3** | **0.976** | **0.932** | **0.953** |
+Aşamaları ayrı tutmak önemli: yalnızca **1. aşama** kör bir ölçümdür, yani
+tarayıcının daha önce hiç görmediği örnekler üzerindeki gerçek başarımıdır.
+Sonraki aşamalar corpus'tan alınan geri bildirimle iyileştirilmiş sonuçlardır.
 
-Birim testleri: 120 test, hepsi geçiyor. Corpus `tests/CorpusBuild` ile temiz derleniyor
+| Aşama | TP | FP | FN | Kesinlik | Duyarlılık | F1 |
+|---|---:|---:|---:|---:|---:|---:|
+| 1. Kör ilk ölçüm (corpus hiç görülmeden) | 39 | 1 | 5 | 0.975 | 0.886 | **0.929** |
+| 2. M2 içi düzeltmeler (yine körlemesine, yalnızca ölçüm çıktısıyla) | 41 | 1 | 3 | 0.976 | 0.932 | **0.953** |
+| 3. Corpus teşhisiyle yapılan düzeltmeler | 42 | 0 | 2 | 1.000 | 0.955 | **0.977** |
+
+### Kural bazında
+
+| Kural | 1. aşama F1 | 2. aşama F1 | 3. aşama: TP/FP/FN | Kesinlik | Duyarlılık | F1 |
+|---|---:|---:|:--:|---:|---:|---:|
+| CRY001 — eski/kırık algoritma | 1.000 | 1.000 | 12 / 0 / 0 | 1.000 | 1.000 | **1.000** |
+| CRY002 — güvensiz şifreleme modu | 1.000 | 1.000 | 8 / 0 / 0 | 1.000 | 1.000 | **1.000** |
+| CRY003 — koda gömülü anahtar/IV | 0.824 | 0.900 | 9 / 0 / 1 | 1.000 | 0.900 | **0.947** |
+| CRY004 — zayıf rastgelelik | 0.727 | 0.800 | 5 / 0 / 1 | 1.000 | 0.833 | **0.909** |
+| CRY005 — kuantuma dayanıksız asimetrik | 1.000 | 1.000 | 8 / 0 / 0 | 1.000 | 1.000 | **1.000** |
+
+Birim testleri: 130 test, hepsi geçiyor. Corpus `tests/CorpusBuild` ile temiz derleniyor
 (semantik çözümlemenin geçerli olması buna bağlı).
 
-## Ölçümün geçerliliği
+## Corpus artık bir geliştirme kümesidir
 
-Corpus ayrı bir oturumda, tarayıcı kodu görülmeden üretildi ve donduruldu. Kuralları yazan
-oturum `tests/Corpus/` altındaki hiçbir dosyayı açmadı; kurallar oturumun kendi yazdığı
-satır içi örneklerle geliştirildi, corpus yalnızca ölçüm için çalıştırıldı. Ölçümden sonra
-yapılan düzeltmeler de corpus dosyalarına bakılmadan, yalnızca toplu çıktı (dosya + satır +
-kuralın kendi bulgu gerekçesi) ve genellenebilir anlamsal gerekçelerle yapıldı; her düzeltme
-kendi birim testiyle geldi. Corpus'a özel hiçbir şey (dosya adı, satır numarası, örneğe özel
-desen) kurallarda yer almıyor.
+Corpus ayrı bir oturumda, tarayıcı kodu görülmeden üretildi ve donduruldu. 1. ve 2.
+aşamada kural yazan oturum corpus dosyalarını hiç açmadı: kurallar oturumun kendi yazdığı
+satır içi örneklerle geliştirildi, corpus yalnızca ölçüm için çalıştırıldı. 2. aşamadaki
+düzeltmeler de dosyalar açılmadan, yalnızca toplu ölçüm çıktısıyla (dosya + satır + kuralın
+kendi bulgu gerekçesi) ve genellenebilir anlamsal gerekçelerle yapıldı.
 
-İlk ölçümden bu yana gidişat: F1 0.929 → 0.943 → 0.953.
+**3. aşamada bu körlük bilerek bırakıldı:** kalan dört farkın nedeni corpus'a bakılarak
+teşhis edildi ve düzeltmeler bu teşhise göre yapıldı. Bu yüzden 0.977'lik skor artık
+görülmemiş veri üzerindeki başarım değil, **geliştirme kümesi üzerindeki uyum**dur.
+Raporlanacak kör başarım 1. aşamadır (F1 0.929); 3. aşama, kuralların son hâlinin bu
+örnek kümesini ne kadar açıkladığını gösterir.
 
-## Açık kalan farklar
+Sonraki ölçümlerin yine kör olması için yeni, görülmemiş etiketli örnekler (hold-out
+kümesi) gerekir. Öneri: M3 öncesinde ayrı bir oturumda ikinci bir corpus üretilsin ve
+yalnızca son ölçümde bir kez çalıştırılsın.
 
-### CRY003 — 1 yanlış pozitif
+Her aşamada, her düzeltme kendi birim testiyle geldi; corpus'a özel hiçbir şey (dosya adı,
+satır numarası, örneğe özel desen) kurallarda yer almıyor.
 
-`CRY002/AesGcmAuthenticated.cs:9` (temiz ilan edilmiş dosya)
-Gerekçe: *"Anahtar malzemesi (nonce) tahmin edilebilir: değer boş ya da hiç doldurulmamış
-(tümü sıfır)."*
+## 3. aşamada yapılan düzeltmeler
 
-Yani 9. satırdaki `new byte[...]` tampon ayırması, tarayıcıya göre hiç doldurulmuyor; dosya
-temiz olduğuna göre doldurma, değer izleyicisinin tanımadığı bir biçimde yapılıyor. Ölçüm
-sonrası tanınan doldurma biçimleri (hepsi birim testli): `RandomNumberGenerator.Fill/GetBytes`
-(dizi, `Span`, `AsSpan()` penceresi ve `AsSpan(0, n)` dilimi dahil), `Buffer.BlockCopy`,
-`Array.Copy`, `Array.Fill`, `CopyTo`, `BinaryPrimitives.Write*`, `stream.Read`, takma ad
-yerel değişkenler (`Span<byte> view = nonce`), eleman yazma ve `buffer[i]++`, alıcı
-konumundan doldurma (`nonce.FillRandom()`, `span.Fill/Clear`) ve kaynak koddaki yardımcı
-metotlar (dönüş ya da tampon parametresi üzerinden).
+Teşhisler Yunus'tan geldi (corpus'u okuyabilen taraf), düzeltmeler genellenebilir biçimde
+yazıldı:
 
-Corpus'u okuyabilen biri için tek soru şu: **o dosyada nonce hangi ifadeyle dolduruluyor?**
-Yukarıdaki listede olmayan bir biçimse izleyiciye eklenir (genellenebilir bir boşluktur).
-Dosyada nonce gerçekten sabit/sıfır kalıyorsa bulgu doğrudur ve etiket tartışmalıdır.
+1. **Nesne başlatıcı atamaları izleniyor.** Alana/özelliğe yazma, onu tanımlayan tipin
+   dışından da gelebilir (`new Envelope { Nonce = RandomNumberGenerator.GetBytes(12) }`);
+   değer izleyicisinin kapsamı artık tipin bildirimi değil dosyanın tamamı.
+2. **Boş değerler yer tutucudur, gömülü sır değil.** `string.Empty`,
+   `Array.Empty<byte>()`, `[]`, `""`, `new byte[0]` anahtar olarak kullanılamaz; C#'ta
+   null olmayan başlangıç değeri olarak yaygındır. Gerçek değer sonradan atanır ve
+   izleyici o atamayı bulur. (Boyutu olan ama hiç doldurulmayan tampon — `new byte[16]` —
+   tahmin edilebilir anahtar olarak bildirilmeye devam ediyor.)
+3. **StringBuilder üzerinden akış izleniyor.** `sb.Append(...)` builder'a yazma sayılır,
+   `sb.ToString()` değeri taşır; böylece karakter karakter kurulan token'lar güvenlik
+   adlı metodun dönüş değerine kadar izlenebiliyor. `Task<T>`/`ValueTask<T>` dönüşleri
+   açılıyor ve `Async` gibi ekler baş adı değiştirmiyor (`CreateTokenAsync` bir token üretir).
+4. **Düşük entropili parçalı birleştirme gömülü sayılıyor.** `"key-" + tenantId`,
+   `$"service-key-{counter}"`, `string.Format("key-{0}", id)`: değişken parça yalnızca
+   sayı/bool/enum ise anahtarı tahmin edilemez yapmaz. En az bir parçanın gerçekten koda
+   gömülü olması aranıyor; dışarıdan gelen bir sırla birleştirme bulgu üretmiyor.
 
-### CRY004 — 2 kaçırılan
+Yan düzeltme: statik çağrılarda (`string.Format`, `string.Concat`) "alıcı" bir değer değil
+tip adıdır; parça listesine alınmamalı.
 
-- `CRY004/InjectedRandomApiToken.cs:20`
-- `CRY004/RandomSharedResetToken.cs:14`
+## Açık kalan iki fark
 
-CRY004, `System.Random` çağrılarını doğrudan bildirmez; önce güvenlik amaçlı bir *hedef*
-arar (kripto API'lerinin anahtar malzemesi girdileri; adı güvenlik değeri belirten
-değişken/alan/özellik/metot/parametre; böyle bir hedefe yapılan atama), sonra değeri geriye
-izler. Bu iki dosyada değer, bu hedeflerin hiçbirine bağlanamadı: ya üretilen değer adı
-güvenlik değeri belirtmeyen bir yere gidiyor (ör. `buffer`/`bytes` adlı bir yerelden doğrudan
-bir DTO'ya), ya da hedef adı baş ad kuralına takılıyor.
+Her ikisi de kaçırılan (FN); yanlış pozitif kalmadı.
 
-Kapsam, bilerek dar tutuldu: ölçüm sırasında denenen "adı güvenlik değeri belirten metot/tip
-içindeki her `Random` çağrısını bildir" kuralı, temiz bir corpus dosyasında (aynı sınıfta
-CSPRNG ile token üretimi + `Random` ile yeniden deneme bekleme süresi) yanlış pozitif üretti
-ve hiçbir kaçırılanı kazandırmadı; geri alındı. CLAUDE.md'nin "`Random`'ın kripto dışı
-kullanımı bulgu değildir, bu ayrım kuralın özü" ilkesi burada kesinlik lehine karar verdi.
+- **`CRY003/KeyConcatAndZeroIv.cs:17`** — dosyadaki diğer etiket(ler) yakalandı.
+  Tanınan birleştirme biçimleri: string `+`, `$"..."` interpolasyonu, `string.Concat`,
+  `string.Join`, `string.Format`, `Enumerable.Concat`. 17. satırdaki anahtar bunların
+  dışında bir biçimde kuruluyor (ör. `StringBuilder` ile, bayt dizisi kopyalayarak ya da
+  bir döngüde) veya değişken parçası düşük entropili saymadığımız bir tipte.
+- **`CRY004/InjectedRandomApiToken.cs:20`** — `Random` çıktısı, kuralın tanıdığı güvenlik
+  hedeflerinden hiçbirine bağlanamıyor. Hedefler: kripto API'lerinin anahtar malzemesi
+  girdileri; adı güvenlik değeri belirten değişken/alan/özellik/metot/parametre; böyle bir
+  hedefe yapılan atama. Hedefin adı baş ad kuralına takılıyor olabilir
+  (`PickTokenColour` bir renktir, token değil; aynı kural `CreateTokenForUser` gibi
+  adları da eler).
 
-### CRY003 — 1 kaçırılan
-
-`CRY003/KeyConcatAndZeroIv.cs:17`. Dosyadaki diğer etiket(ler) yakalandı. 17. satırdaki
-anahtar, tanınan birleştirme biçimlerinden biriyle kurulmuyor olabilir (tanınanlar: string
-`+`, `string.Concat`, `string.Join`, `$"{A}{B}"`, `Enumerable.Concat`) ya da parçalarından
-biri koda gömülü değil — tarayıcı şu an **tamamı** gömülü olan birleştirmeleri bildiriyor.
-Kısmen gömülü anahtarları da bildirmek (bir parçası sabit, diğeri dışarıdan) tartışılabilir
-bir genişletme; kesinliği düşürme riski olduğu için ölçüm görülmeden karar verilmedi.
+İkisi için de gereken bilgi aynı: **o satırdaki değer hangi ifadeyle kuruluyor ve hangi
+isimli hedefe gidiyor?**
 
 ## Kuralların tespit yüzeyi (özet)
 
@@ -95,5 +111,15 @@ bir genişletme; kesinliği düşürme riski olduğu için ölçüm görülmeden
 
 Ortak altyapı: `Rules/Analysis/` — `CryptoTypeTable` (sembol çözümleme ve aile eşleme),
 `ExpressionContext` (karşılaştırma/desen/`nameof` bağlamlarını ayıklama), `NameSegments`
-(ad çözümleme ve baş ad kuralı), `KeyMaterial` (anahtar malzemesi hedefleri),
-`ValueOriginResolver` (geriye değer izleme).
+(ad çözümleme, baş ad kuralı ve kriptografi dışı sözcükler), `KeyMaterial` (anahtar
+malzemesi hedefleri), `ValueOriginResolver` (geriye değer izleme: bildirim başlatıcısı,
+atamalar, nesne başlatıcılar, eleman yazmaları, tamponu dolduran çağrılar, takma adlar,
+`StringBuilder`, kaynak metot dönüşleri ve değer taşıyan dönüşümler).
+
+## Deneyip geri alınanlar
+
+- **"Güvenlik adlı metot/tip içindeki her `Random` çağrısını bildir"** (CWE-338 tarzı
+  kapsam kuralı): temiz bir corpus dosyasında yanlış pozitif üretti (aynı sınıfta CSPRNG
+  ile token üretimi + `Random` ile yeniden deneme bekleme süresi) ve hiçbir kaçırılanı
+  kazandırmadı. CLAUDE.md'nin "`Random`'ın kripto dışı kullanımı bulgu değildir, bu ayrım
+  kuralın özü" ilkesi kesinlik lehine karar verdi; ayrım artık birim testle korunuyor.

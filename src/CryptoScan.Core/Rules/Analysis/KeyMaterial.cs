@@ -148,6 +148,14 @@ public static class KeyMaterial
             return false;
         }
 
+        // Task<string>/ValueTask<byte[]>: asenkron bir metot da değeri üretir.
+        if (type is INamedTypeSymbol { IsGenericType: true, TypeArguments.Length: 1 } awaitable
+            && awaitable.Name is "Task" or "ValueTask"
+            && awaitable.ContainingNamespace?.ToDisplayString() == "System.Threading.Tasks")
+        {
+            type = awaitable.TypeArguments[0];
+        }
+
         if (IsSecretCarryingType(type))
         {
             return true;
@@ -211,6 +219,13 @@ public static class KeyMaterial
         if (type is null)
         {
             return false;
+        }
+
+        // StringBuilder: parça parça kurulan metin de sır taşıyabilir.
+        if (type is { Name: "StringBuilder" } builder
+            && builder.ContainingNamespace?.ToDisplayString() == "System.Text")
+        {
+            return true;
         }
 
         foreach (var candidate in type.AllInterfaces.Append(type as INamedTypeSymbol))

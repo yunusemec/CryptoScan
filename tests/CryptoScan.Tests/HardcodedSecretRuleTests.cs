@@ -579,4 +579,188 @@ public class HardcodedSecretRuleTests
 
         Assert.Empty(TestScan.RunRule("CRY003", source));
     }
+
+    [Fact]
+    public void PropertyAssignedInAnObjectInitializer_IsNotReported()
+    {
+        // Baslangic degeri bos bir yer tutucu; gercek deger nesne baslaticida
+        // atandigi icin izlenmeli (atama, ozelligi tanimlayan tipin disinda).
+        const string source = """
+            using System;
+            using System.Security.Cryptography;
+
+            namespace Sample;
+
+            public sealed class Envelope
+            {
+                public byte[] Nonce { get; set; } = Array.Empty<byte>();
+                public byte[] CipherText { get; set; } = Array.Empty<byte>();
+            }
+
+            public static class Cipher
+            {
+                public static Envelope Encrypt(byte[] key, byte[] plaintext)
+                {
+                    var envelope = new Envelope { Nonce = RandomNumberGenerator.GetBytes(12) };
+                    var cipherText = new byte[plaintext.Length];
+                    var tag = new byte[16];
+
+                    using var aes = new AesGcm(key, 16);
+                    aes.Encrypt(envelope.Nonce, plaintext, cipherText, tag);
+
+                    envelope.CipherText = cipherText;
+                    return envelope;
+                }
+            }
+            """;
+
+        Assert.Empty(TestScan.RunRule("CRY003", source));
+    }
+
+    [Fact]
+    public void EmptyPlaceholderValues_AreNotReported()
+    {
+        // string.Empty / Array.Empty<byte>() / "" anahtar olarak kullanilamaz:
+        // atanmayi bekleyen yer tutuculardir.
+        const string source = """
+            using System;
+            using System.Security.Cryptography;
+
+            namespace Sample;
+
+            public sealed class Credentials
+            {
+                public string Password { get; set; } = string.Empty;
+                public byte[] Key { get; set; } = Array.Empty<byte>();
+                private static readonly byte[] Salt = new byte[0];
+
+                public byte[] Derive() => Rfc2898DeriveBytes.Pbkdf2(Password, Salt, 100000, HashAlgorithmName.SHA256, 32);
+            }
+            """;
+
+        Assert.Empty(TestScan.RunRule("CRY003", source));
+    }
+
+    [Fact]
+    public void KeyConcatenatedWithALowEntropyValue_IsReported()
+    {
+        // Degisken parca yalnizca bir sayi: anahtari tahmin edilemez yapmiyor.
+        const string source = """
+            using System.Security.Cryptography;
+            using System.Text;
+
+            namespace Sample;
+
+            public static class Cipher
+            {
+                private const string KeyPrefix = "tenant-key-";
+
+                public static void Configure(Aes aes, int tenantId)
+                {
+                    aes.Key = Encoding.UTF8.GetBytes(KeyPrefix + tenantId);
+                }
+            }
+            """;
+
+        var finding = TestScan.Single("CRY003", source);
+
+        Assert.Equal(TestScan.LineOf(source, "aes.Key = Encoding.UTF8.GetBytes(KeyPrefix + tenantId);"), finding.Line);
+    }
+
+    [Fact]
+    public void InterpolatedKeyWithACounter_IsReported()
+    {
+        const string source = """
+            using System.Security.Cryptography;
+            using System.Text;
+
+            namespace Sample;
+
+            public static class Cipher
+            {
+                public static void Configure(Aes aes, int counter)
+                {
+                    aes.Key = Encoding.UTF8.GetBytes($"service-key-{counter}");
+                }
+            }
+            """;
+
+        var finding = TestScan.Single("CRY003", source);
+
+        Assert.Equal(TestScan.LineOf(source, "aes.Key = Encoding.UTF8.GetBytes($\"service-key-{counter}\");"), finding.Line);
+    }
+
+    [Fact]
+    public void KeyConcatenatedWithAnExternalSecret_IsNotReported()
+    {
+        // Degisken parca disaridan geliyor ve entropi tasiyor: anahtar gomulu degil.
+        const string source = """
+            using System.Security.Cryptography;
+            using System.Text;
+
+            namespace Sample;
+
+            public static class Cipher
+            {
+                private const string KeyPrefix = "tenant-key-";
+
+                public static void Configure(Aes aes, string tenantSecret)
+                {
+                    aes.Key = Encoding.UTF8.GetBytes(KeyPrefix + tenantSecret);
+                }
+            }
+            """;
+
+        Assert.Empty(TestScan.RunRule("CRY003", source));
+    }
+
+    [Fact]
+    public void KeyBuiltOnlyFromNumbers_IsNotReported()
+    {
+        // Hicbir parca koda gomulu degil: bu baska bir sorun (dusuk entropi),
+        // CRY003'un konusu degil.
+        const string source = """
+            using System.Security.Cryptography;
+            using System.Text;
+
+            namespace Sample;
+
+            public static class Cipher
+            {
+                public static void Configure(Aes aes, int tenantId, long timestamp)
+                {
+                    aes.Key = Encoding.UTF8.GetBytes(tenantId.ToString() + timestamp.ToString());
+                }
+            }
+            """;
+
+        Assert.Empty(TestScan.RunRule("CRY003", source));
+    }
+
+    [Fact]
+    public void KeyBuiltWithStringFormat_IsReported()
+    {
+        // string.Format("key-{0}", id) ile "key-" + id ayni desen: bicim metni
+        // koda gomulu parca, id ise entropi katmayan bir sayi.
+        const string source = """
+            using System.Security.Cryptography;
+            using System.Text;
+
+            namespace Sample;
+
+            public static class Cipher
+            {
+                public static void Configure(Aes aes, int tenantId)
+                {
+                    aes.Key = Encoding.UTF8.GetBytes(string.Format("tenant-key-{0}", tenantId));
+                }
+            }
+            """;
+
+        var finding = TestScan.Single("CRY003", source);
+
+        Assert.Equal(
+            TestScan.LineOf(source, "string.Format(\"tenant-key-{0}\", tenantId)"),
+            finding.Line);
+    }
 }

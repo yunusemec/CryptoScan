@@ -55,6 +55,7 @@ public sealed class ValueOriginResolver
         "System.MemoryExtensions",
         "System.Array",
         "System.Linq.Enumerable",
+        "System.Text.StringBuilder",
         "System.Span`1",
         "System.ReadOnlySpan`1",
         "System.Memory`1",
@@ -85,6 +86,7 @@ public sealed class ValueOriginResolver
         "PadLeft",
         "PadRight",
         "Clone",
+        "ToString",
         "Select",
         "Take",
         "Skip",
@@ -495,18 +497,10 @@ public sealed class ValueOriginResolver
                 break;
 
             case IFieldSymbol or IPropertySymbol:
-                if (symbol.ContainingType is { } containingType)
-                {
-                    foreach (var reference in containingType.DeclaringSyntaxReferences)
-                    {
-                        var node = reference.GetSyntax(_context.CancellationToken);
-                        if (node.SyntaxTree == _context.Tree)
-                        {
-                            yield return node;
-                        }
-                    }
-                }
-
+                // Alana/özelliğe yazma, onu tanımlayan tipin dışından da gelebilir:
+                // nesne başlatıcı (new Envelope { Nonce = ... }) ve dışarıdan atamalar.
+                // Bu yüzden kapsam, tipin bildirimi değil dosyanın tamamıdır.
+                yield return _context.Root;
                 break;
         }
     }
@@ -658,10 +652,22 @@ public sealed class ValueOriginResolver
         int depth,
         List<ValueOrigin> results)
     {
-        if (ConsumerMethodNames.Contains(method.Name)
-            || PassThroughMethodNames.Contains(method.Name)
-            || ExpressionContext.SplitInvocation(invocation).Receiver is not { } receiver
+        if (ExpressionContext.SplitInvocation(invocation).Receiver is not { } receiver
             || !IsReferenceToBuffer(receiver, symbol))
+        {
+            return;
+        }
+
+        // StringBuilder'a ekleme: değer builder'ın içine yazılıyor.
+        // (Append, ConsumerMethodNames içinde olduğu için bu dal önce gelmeli.)
+        if (IsStringBuilderWrite(method))
+        {
+            results.Add(new ValueOrigin(invocation, ValueOriginKind.ElementWrite));
+            return;
+        }
+
+        if (ConsumerMethodNames.Contains(method.Name)
+            || PassThroughMethodNames.Contains(method.Name))
         {
             return;
         }
@@ -702,6 +708,13 @@ public sealed class ValueOriginResolver
             results.Add(new ValueOrigin(invocation, ValueOriginKind.BufferWrite));
         }
     }
+
+    /// <summary>sb.Append(...) / Insert / Replace: değer StringBuilder'ın içine yazılıyor.</summary>
+    private static bool IsStringBuilderWrite(IMethodSymbol method)
+        => method.ContainingType is { Name: "StringBuilder" } builder
+           && builder.ContainingNamespace?.ToDisplayString() == "System.Text"
+           && (method.Name.StartsWith("Append", StringComparison.Ordinal)
+               || method.Name is "Insert" or "Replace");
 
     private IEnumerable<ExpressionSyntax> ReturnedExpressions(IMethodSymbol method)
     {

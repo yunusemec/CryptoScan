@@ -447,4 +447,88 @@ public class WeakRandomnessRuleTests
 
         Assert.Empty(TestScan.RunRule("CRY004", source));
     }
+
+    [Fact]
+    public void TokenBuiltWithAStringBuilder_IsReported()
+    {
+        // Deger StringBuilder uzerinden guvenlik adli metodun donusune akiyor;
+        // Random ornegi kurucuyla disaridan geliyor.
+        const string source = """
+            using System;
+            using System.Text;
+
+            namespace Sample;
+
+            public sealed class TokenService
+            {
+                private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+
+                private readonly Random _random;
+
+                public TokenService(Random random) => _random = random;
+
+                public string CreateApiToken()
+                {
+                    var builder = new StringBuilder();
+
+                    for (var index = 0; index < 24; index++)
+                    {
+                        builder.Append(Alphabet[_random.Next(Alphabet.Length)]);
+                    }
+
+                    return builder.ToString();
+                }
+            }
+            """;
+
+        var finding = TestScan.Single("CRY004", source);
+
+        Assert.Equal(TestScan.LineOf(source, "builder.Append(Alphabet[_random.Next(Alphabet.Length)]);"), finding.Line);
+    }
+
+    [Fact]
+    public void AsyncSecurityMethodReturningARandomValue_IsReported()
+    {
+        // "...Async" bas adi degistirmez: metot yine bir token uretiyor.
+        const string source = """
+            using System;
+            using System.Threading.Tasks;
+
+            namespace Sample;
+
+            public static class PasswordReset
+            {
+                public static Task<string> CreateResetTokenAsync()
+                    => Task.FromResult(Random.Shared.Next(100000, 999999).ToString());
+            }
+            """;
+
+        var finding = TestScan.Single("CRY004", source);
+
+        Assert.Equal(TestScan.LineOf(source, "Random.Shared.Next(100000, 999999)"), finding.Line);
+    }
+
+    [Fact]
+    public void StringBuilderForNonSecurityText_IsNotReported()
+    {
+        const string source = """
+            using System;
+            using System.Text;
+
+            namespace Sample;
+
+            public static class Report
+            {
+                public static string BuildSampleLine(Random random)
+                {
+                    var builder = new StringBuilder();
+                    builder.Append("latency=");
+                    builder.Append(random.Next(10, 90));
+                    return builder.ToString();
+                }
+            }
+            """;
+
+        Assert.Empty(TestScan.RunRule("CRY004", source));
+    }
 }

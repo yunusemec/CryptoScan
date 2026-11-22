@@ -214,17 +214,14 @@ public sealed class HardcodedSecretRule : ICryptoRule
     {
         if (origin.Kind == ValueOriginKind.Allocation)
         {
-            return SecretKind.PredictableZero;
+            // Sıfır uzunluklu tampon anahtar olarak kullanılamaz: bu, atanmayı
+            // bekleyen bir yer tutucudur, koda gömülü bir anahtar değil.
+            return IsEmptyPlaceholder(context, origin.Node) ? null : SecretKind.PredictableZero;
         }
 
-        if (origin.Node is not ExpressionSyntax expression)
+        if (origin.Node is not ExpressionSyntax expression || IsEmptyPlaceholder(context, expression))
         {
             return null;
-        }
-
-        if (IsEmptyValue(context, expression))
-        {
-            return SecretKind.PredictableZero;
         }
 
         return IsEmbeddedValue(context, resolver, expression, 0) ? SecretKind.Literal : null;
@@ -271,8 +268,22 @@ public sealed class HardcodedSecretRule : ICryptoRule
             return false;
         }
 
+        // $"anahtar-{sayac}" gibi interpolasyonlarda sabit metnin kendisi gömülü parçadır.
+        var embeddedParts = expression is InterpolatedStringExpressionSyntax interpolated
+            && interpolated.Contents.OfType<InterpolatedStringTextSyntax>()
+                .Any(text => text.TextToken.ValueText.Length > 0)
+            ? 1
+            : 0;
+
         foreach (var part in parts)
         {
+            // Sayı/bool/enum parçalar anahtara entropi katmaz: değişken olmaları
+            // anahtarı tahmin edilemez yapmaz.
+            if (IsLowEntropyPart(context, part))
+            {
+                continue;
+            }
+
             var origins = resolver.Resolve(part);
             if (origins.IsEmpty)
             {
@@ -288,9 +299,13 @@ public sealed class HardcodedSecretRule : ICryptoRule
                     return false;
                 }
             }
+
+            embeddedParts++;
         }
 
-        return true;
+        // En az bir parça gerçekten koda gömülü olmalı: yalnızca sayılardan kurulan
+        // bir değer "gömülü anahtar" değil, başka bir sorundur.
+        return embeddedParts > 0;
     }
 
     /// <summary>Birleştirme ifadesinin parçaları; birleştirme değilse boş.</summary>
@@ -317,7 +332,7 @@ public sealed class HardcodedSecretRule : ICryptoRule
             case InvocationExpressionSyntax invocation:
             {
                 if (context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol
-                    is not IMethodSymbol { Name: "Concat" or "Join" } method
+                    is not IMethodSymbol { Name: "Concat" or "Join" or "Format" } method
                     || !CryptoTypeTable.IsFrameworkSymbol(method))
                 {
                     return ImmutableArray<ExpressionSyntax>.Empty;
@@ -325,7 +340,11 @@ public sealed class HardcodedSecretRule : ICryptoRule
 
                 var builder = ImmutableArray.CreateBuilder<ExpressionSyntax>();
 
+                // Statik çağrılarda (string.Format, string.Concat) "alıcı" bir değer
+                // değil tip adıdır; yalnızca gerçek bir değer olduğunda parça sayılır.
                 if (ExpressionContext.SplitInvocation(invocation).Receiver is { } receiver
+                    && context.SemanticModel.GetSymbolInfo(receiver, context.CancellationToken).Symbol
+                        is not ITypeSymbol
                     && KeyMaterial.CanCarrySecretValue(
                         context.SemanticModel.GetTypeInfo(receiver, context.CancellationToken).Type))
                 {
@@ -351,25 +370,91 @@ public sealed class HardcodedSecretRule : ICryptoRule
         }
     }
 
-    /// <summary>string.Empty, Array.Empty&lt;byte&gt;(), [] — boş, dolayısıyla tahmin edilebilir.</summary>
-    private static bool IsEmptyValue(RuleContext context, ExpressionSyntax expression)
+    /// <summary>
+    /// Boş değer: <c>string.Empty</c>, <c>Array.Empty&lt;byte&gt;()</c>, <c>[]</c>,
+    /// boş metin sabiti, <c>new byte[0]</c>. Bunlar anahtar olarak kullanılamaz;
+    /// C#'ta null olmayan alan/özellik başlangıç değeri olarak yaygın kullanılan
+    /// yer tutuculardır. Gerçek değer sonradan atanır ve değer izleyicisi o atamayı
+    /// bulur — bu yüzden boş değerin kendisi bulgu üretmez.
+    /// </summary>
+    private static bool IsEmptyPlaceholder(RuleContext context, SyntaxNode node)
     {
-        switch (expression)
+        switch (node)
         {
             case CollectionExpressionSyntax { Elements.Count: 0 }:
                 return true;
 
-            case MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Empty" }:
-                return context.SemanticModel.GetSymbolInfo(expression, context.CancellationToken).Symbol
+            case LiteralExpressionSyntax literal:
+                return literal.Token.ValueText.Length == 0;
+
+            case MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Empty" } member:
+                return context.SemanticModel.GetSymbolInfo(member, context.CancellationToken).Symbol
                     is IFieldSymbol { IsStatic: true, ContainingType.SpecialType: SpecialType.System_String };
 
             case InvocationExpressionSyntax invocation:
                 return context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol
                     is IMethodSymbol { Name: "Empty", IsStatic: true, ContainingType.Name: "Array" or "Enumerable" };
 
+            case ArrayCreationExpressionSyntax array:
+                foreach (var rank in array.Type.RankSpecifiers)
+                {
+                    foreach (var size in rank.Sizes)
+                    {
+                        if (context.SemanticModel.GetConstantValue(size, context.CancellationToken)
+                            is { HasValue: true, Value: 0 })
+                        {
+                            return true;
+                        }
+                    }
+                }
+
+                return false;
+
             default:
                 return false;
         }
+    }
+
+    /// <summary>
+    /// Parça entropi katmıyor mu? Sayı, bool, enum ve bunların <c>ToString()</c>
+    /// biçimleri tahmin edilebilir değerlerdir: sabit bir parçayla birleştirilen
+    /// böyle bir değer anahtarı rastgele yapmaz (<c>"key-" + counter</c>).
+    /// </summary>
+    private static bool IsLowEntropyPart(RuleContext context, ExpressionSyntax part)
+    {
+        var expression = ExpressionContext.Unwrap(part);
+
+        // counter.ToString(), id.ToString("D4") gibi biçimlendirmelerde alıcıya bakılır.
+        if (expression is InvocationExpressionSyntax
+            {
+                Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ToString" } access,
+            })
+        {
+            expression = ExpressionContext.Unwrap(access.Expression);
+        }
+
+        var type = context.SemanticModel.GetTypeInfo(expression, context.CancellationToken).Type;
+
+        if (type is null)
+        {
+            return false;
+        }
+
+        if (type.TypeKind == TypeKind.Enum)
+        {
+            return true;
+        }
+
+        return type.SpecialType is SpecialType.System_Boolean
+            or SpecialType.System_Char
+            or SpecialType.System_Byte
+            or SpecialType.System_SByte
+            or SpecialType.System_Int16
+            or SpecialType.System_UInt16
+            or SpecialType.System_Int32
+            or SpecialType.System_UInt32
+            or SpecialType.System_Int64
+            or SpecialType.System_UInt64;
     }
 
     /// <summary>new byte[] { 1, 2, 3 }, new[] { 1, 2 }, [1, 2, 3] — hepsi sabit değerlerden mi?</summary>
