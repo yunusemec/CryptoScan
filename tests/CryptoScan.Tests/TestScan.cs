@@ -17,6 +17,23 @@ internal static class TestScan
             .ScanSources(new[] { new SourceFile(path, source) })
             .Findings;
 
+    /// <summary>Yalnızca tek bir kuralı çalıştırır: kuralı diğerlerinden yalıtarak sınamak için.</summary>
+    public static ImmutableArray<Finding> RunRule(string ruleId, string source, string path = DefaultPath)
+        => new CryptoScanner()
+            .ScanSources(
+                new[] { new SourceFile(path, source) },
+                new ScanRequest { RootPath = ".", RuleIds = ImmutableArray.Create(ruleId) })
+            .Findings;
+
+    /// <summary>Tek bulgu bekler ve onu döndürür (kural kimliği de doğrulanır).</summary>
+    public static Finding Single(string ruleId, string source, string path = DefaultPath)
+    {
+        var findings = RunRule(ruleId, source, path);
+        Assert.Single(findings);
+        Assert.Equal(ruleId, findings[0].RuleId);
+        return findings[0];
+    }
+
     /// <summary>Kaynak içinde <paramref name="needle"/> metnini içeren ilk satırın 1 tabanlı numarası.</summary>
     public static int LineOf(string source, string needle)
     {

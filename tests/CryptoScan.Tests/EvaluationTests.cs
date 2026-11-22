@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryptoScan.Core.Scanning;
 using CryptoScan.Evaluate;
 
@@ -205,7 +206,7 @@ public class EvaluationTests
     }
 
     [Fact]
-    public void Evaluate_LabelsOfUnimplementedRules_AreCountedSeparately()
+    public void Evaluate_LabelsOfUnmeasuredRules_AreCountedSeparately()
     {
         const string source = """
             using System.Security.Cryptography;
@@ -256,7 +257,13 @@ public class EvaluationTests
             .Select(source => LabelParser.Parse(source.DisplayPath, source.Text))
             .ToArray();
 
-        var scanResult = new CryptoScanner().ScanSources(sources);
+        // Bu testler puanlama mantigini olcuyor; tek kural (CRY002) ile calistirmak
+        // kural kumesi buyudukce testleri kirilgan olmaktan cikariyor.
+        var scanResult = new CryptoScanner().ScanSources(sources, new ScanRequest
+        {
+            RootPath = ".",
+            RuleIds = ImmutableArray.Create("CRY002"),
+        });
 
         return Scorer.Evaluate(expectations, scanResult, scanResult.RuleIds);
     }

@@ -11,7 +11,10 @@ public static class RuleCatalog
 
     /// <summary>Şu anda uygulanmış kuralların yeni örneklerini üretir.</summary>
     public static ImmutableArray<ICryptoRule> CreateDefaultRules()
-        => ImmutableArray.Create<ICryptoRule>(new InsecureCipherModeRule());
+        => ImmutableArray.Create<ICryptoRule>(
+            new BrokenAlgorithmRule(),
+            new InsecureCipherModeRule(),
+            new QuantumVulnerableAlgorithmRule());
 
     /// <summary>Uygulanmış kural kimlikleri.</summary>
     public static ImmutableArray<string> ImplementedRuleIds { get; } =

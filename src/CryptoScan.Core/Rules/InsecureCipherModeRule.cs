@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using CryptoScan.Core.Model;
+using CryptoScan.Core.Rules.Analysis;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -35,10 +36,6 @@ public sealed class InsecureCipherModeRule : ICryptoRule
 
     private static readonly ImmutableHashSet<string> OneShotEcbMethodNames =
         ImmutableHashSet.Create(StringComparer.Ordinal, "EncryptEcb", "DecryptEcb");
-
-    /// <summary>Karşılaştırma amaçlı çağrılar: argüman olarak geçen ECB yapılandırma değildir.</summary>
-    private static readonly ImmutableHashSet<string> ComparisonMethodNames =
-        ImmutableHashSet.Create(StringComparer.Ordinal, "Equals", "ReferenceEquals", "CompareTo", "HasFlag");
 
     private const string EnumReferenceMessage =
         "ECB şifreleme modu seçiliyor. ECB, aynı düz metin bloğunu her zaman aynı şifreli metne "
@@ -111,8 +108,8 @@ public sealed class InsecureCipherModeRule : ICryptoRule
             return;
         }
 
-        var expression = WholeExpression(reference);
-        if (IsNonConfiguringUse(expression))
+        var expression = ExpressionContext.WholeExpression(reference);
+        if (ExpressionContext.IsNonConfiguringUse(expression))
         {
             return;
         }
@@ -148,7 +145,7 @@ public sealed class InsecureCipherModeRule : ICryptoRule
             return;
         }
 
-        if (IsNonConfiguringUse(cast))
+        if (ExpressionContext.IsNonConfiguringUse(cast))
         {
             return;
         }
@@ -165,7 +162,7 @@ public sealed class InsecureCipherModeRule : ICryptoRule
         InvocationExpressionSyntax invocation,
         INamedTypeSymbol symmetricAlgorithmType)
     {
-        var (nameSyntax, receiver) = SplitInvocation(invocation);
+        var (nameSyntax, receiver) = ExpressionContext.SplitInvocation(invocation);
         if (nameSyntax is null || !OneShotEcbMethodNames.Contains(nameSyntax.Identifier.ValueText))
         {
             return;
@@ -197,108 +194,6 @@ public sealed class InsecureCipherModeRule : ICryptoRule
         }
 
         context.Report(nameSyntax.GetLocation(), OneShotMessage, algorithm);
-    }
-
-    private static (SimpleNameSyntax? Name, ExpressionSyntax? Receiver) SplitInvocation(InvocationExpressionSyntax invocation)
-        => invocation.Expression switch
-        {
-            MemberAccessExpressionSyntax memberAccess => (memberAccess.Name, memberAccess.Expression),
-            MemberBindingExpressionSyntax memberBinding => (memberBinding.Name, null),
-            IdentifierNameSyntax identifier => (identifier, null),
-            _ => (null, null),
-        };
-
-    /// <summary>
-    /// ECB başvurusunu çevreleyen tam ifade: salt "ECB" değil, "CipherMode.ECB".
-    /// Nitelikli ad, bağlama göre üye erişimi (<c>CipherMode.ECB</c>) ya da nitelikli
-    /// ad (<c>x is CipherMode.ECB</c> deseninde) olarak ayrıştırılır; ikisi de tırmanılır.
-    /// </summary>
-    private static ExpressionSyntax WholeExpression(SimpleNameSyntax reference)
-    {
-        ExpressionSyntax current = reference;
-
-        while (true)
-        {
-            switch (current.Parent)
-            {
-                case MemberAccessExpressionSyntax memberAccess when memberAccess.Name == current:
-                    current = memberAccess;
-                    continue;
-
-                case QualifiedNameSyntax qualified when qualified.Right == current:
-                    current = qualified;
-                    continue;
-
-                default:
-                    return current;
-            }
-        }
-    }
-
-    /// <summary>
-    /// ECB başvurusu bir şifreleyiciyi yapılandırmıyor mu? Karşılaştırmalar, desen
-    /// eşleme dalları ve nameof bu kapsamdadır: bunlar çoğu zaman ECB değerini
-    /// reddeden korumalardır.
-    /// </summary>
-    private static bool IsNonConfiguringUse(ExpressionSyntax expression)
-    {
-        if (expression.Ancestors().OfType<InvocationExpressionSyntax>().Any(IsNameOfInvocation))
-        {
-            return true;
-        }
-
-        SyntaxNode current = expression;
-        var parent = current.Parent;
-
-        while (parent is ParenthesizedExpressionSyntax)
-        {
-            current = parent;
-            parent = parent.Parent;
-        }
-
-        switch (parent)
-        {
-            // mode == CipherMode.ECB, mode != CipherMode.ECB ve
-            // mode is CipherMode.ECB (nitelikli ad sağda olduğu için ikili ifade olarak ayrışır)
-            case BinaryExpressionSyntax binary
-                when binary.IsKind(SyntaxKind.EqualsExpression)
-                     || binary.IsKind(SyntaxKind.NotEqualsExpression)
-                     || binary.IsKind(SyntaxKind.IsExpression):
-                return true;
-
-            // case CipherMode.ECB:
-            case CaseSwitchLabelSyntax:
-                return true;
-
-            // x is CipherMode.ECB, CipherMode.ECB => ...
-            case ConstantPatternSyntax:
-            case TypePatternSyntax:
-                return true;
-
-            // mode.Equals(CipherMode.ECB)
-            case ArgumentSyntax { Parent: ArgumentListSyntax { Parent: InvocationExpressionSyntax invocation } }
-                when IsComparisonInvocation(invocation):
-                return true;
-
-            default:
-                return false;
-        }
-    }
-
-    private static bool IsNameOfInvocation(InvocationExpressionSyntax invocation)
-        => invocation.Expression is IdentifierNameSyntax { Identifier.ValueText: "nameof" };
-
-    private static bool IsComparisonInvocation(InvocationExpressionSyntax invocation)
-    {
-        var name = invocation.Expression switch
-        {
-            MemberAccessExpressionSyntax memberAccess => memberAccess.Name.Identifier.ValueText,
-            MemberBindingExpressionSyntax memberBinding => memberBinding.Name.Identifier.ValueText,
-            IdentifierNameSyntax identifier => identifier.Identifier.ValueText,
-            _ => null,
-        };
-
-        return name is not null && ComparisonMethodNames.Contains(name);
     }
 
     /// <summary>

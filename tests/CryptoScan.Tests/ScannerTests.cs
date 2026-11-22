@@ -88,8 +88,11 @@ public class ScannerTests
         });
 
         Assert.Single(withRule.Findings);
+        Assert.Equal(new[] { "CRY002" }, withRule.RuleIds);
+
+        // CRY001 calisti ama bu kaynakta kirik algoritma yok: bulgu da yok.
+        Assert.Equal(new[] { "CRY001" }, withOtherRule.RuleIds);
         Assert.Empty(withOtherRule.Findings);
-        Assert.Empty(withOtherRule.RuleIds);
     }
 
     [Fact]

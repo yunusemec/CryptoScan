@@ -26,5 +26,12 @@ public sealed record Finding
     /// <summary>Tespit edilen algoritma/mod adı, ör. "AES-ECB".</summary>
     public string? Algorithm { get; init; }
 
+    /// <summary>
+    /// Sorunun kaynağı <see cref="Line"/> satırındadır; bu liste değerin sonradan
+    /// kullanıldığı satırları gösterir (ör. <c>aes.Key = key;</c>). Değerlendirme
+    /// yalnızca birincil konumu eşleştirir, bu alan rapor okunurluğu içindir.
+    /// </summary>
+    public IReadOnlyList<int>? RelatedLines { get; init; }
+
     public override string ToString() => $"{File}({Line},{Column}): {RuleId} {Message}";
 }
