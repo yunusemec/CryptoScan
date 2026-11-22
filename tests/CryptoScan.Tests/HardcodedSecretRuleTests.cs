@@ -763,4 +763,80 @@ public class HardcodedSecretRuleTests
             TestScan.LineOf(source, "string.Format(\"tenant-key-{0}\", tenantId)"),
             finding.Line);
     }
+
+    [Fact]
+    public void KeyDerivedByHashingAnEmbeddedValue_IsReported()
+    {
+        // Ozet alma degeri gizlemez: sabit girdinin ozeti de sabittir.
+        // Zincir: aes.Key <- SHA256.HashData <- Enc.UTF8.GetBytes <- sabit
+        // birlestirme (alias ile yazilmis Encoding, const parcalar, tenant.Length
+        // ise entropi katmayan bir sayi).
+        const string source = """
+            using System.Security.Cryptography;
+            using Enc = System.Text.Encoding;
+
+            namespace Sample;
+
+            public static class Cipher
+            {
+                private const string Prefix = "cryptoscan";
+                private const string Suffix = "master-key";
+
+                public static void Configure(Aes aes, string tenant)
+                {
+                    aes.Key = SHA256.HashData(Enc.UTF8.GetBytes(Prefix + "-" + Suffix + tenant.Length));
+                }
+            }
+            """;
+
+        var finding = TestScan.Single("CRY003", source);
+
+        Assert.Equal(TestScan.LineOf(source, "aes.Key = SHA256.HashData("), finding.Line);
+    }
+
+    [Fact]
+    public void KeyDerivedByHashingAnExternalValue_IsNotReported()
+    {
+        // Ayni zincir, girdi disaridan: ozet de gizli kalir.
+        const string source = """
+            using System.Security.Cryptography;
+            using Enc = System.Text.Encoding;
+
+            namespace Sample;
+
+            public static class Cipher
+            {
+                public static void Configure(Aes aes, string tenantSecret)
+                {
+                    aes.Key = SHA256.HashData(Enc.UTF8.GetBytes(tenantSecret));
+                }
+            }
+            """;
+
+        Assert.Empty(TestScan.RunRule("CRY003", source));
+    }
+
+    [Fact]
+    public void KeyHashedFromAnInstanceHashAlgorithm_IsReported()
+    {
+        const string source = """
+            using System.Security.Cryptography;
+            using System.Text;
+
+            namespace Sample;
+
+            public static class Cipher
+            {
+                public static void Configure(Aes aes)
+                {
+                    using var sha = SHA512.Create();
+                    aes.Key = sha.ComputeHash(Encoding.UTF8.GetBytes("hardcoded-master-secret"));
+                }
+            }
+            """;
+
+        var finding = TestScan.Single("CRY003", source);
+
+        Assert.Equal(TestScan.LineOf(source, "aes.Key = sha.ComputeHash("), finding.Line);
+    }
 }

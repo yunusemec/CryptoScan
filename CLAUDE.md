@@ -63,4 +63,9 @@ Corpus derleme projesi: `tests/CorpusBuild/` (`dotnet build tests/CorpusBuild`).
 4. **M4** – LLM düzeltici: bulgu + kod parçası → yama önerisi.
 5. **M5** – Doğrulayıcı: yamayı uygula → derle → testleri koş → yeniden tara.
 
-Şu anki hedef: **M2** (M1 tamam: CRY002, corpus F1 = 1.000).
+Şu anki hedef: **M3** (M1 ve M2 tamam: beş kural da yazıldı ve ölçüldü).
+
+M2 ölçümü (`docs/M2-olcum.md`): kör ilk ölçümde toplam F1 = 0.929; corpus teşhisiyle
+yapılan düzeltmelerden sonra beş kuralın hepsi 44/44, F1 = 1.000. **Corpus artık bir
+geliştirme kümesidir**, kör test kümesi değil: yeni bir kör ölçüm için ayrı bir oturumda
+ikinci (hold-out) corpus üretilmeli ve yalnızca son ölçümde bir kez çalıştırılmalı.

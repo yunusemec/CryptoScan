@@ -19,7 +19,7 @@ Sonraki aşamalar corpus'tan alınan geri bildirimle iyileştirilmiş sonuçlard
 |---|---:|---:|---:|---:|---:|---:|
 | 1. Kör ilk ölçüm (corpus hiç görülmeden) | 39 | 1 | 5 | 0.975 | 0.886 | **0.929** |
 | 2. M2 içi düzeltmeler (yine körlemesine, yalnızca ölçüm çıktısıyla) | 41 | 1 | 3 | 0.976 | 0.932 | **0.953** |
-| 3. Corpus teşhisiyle yapılan düzeltmeler | 43 | 0 | 1 | 1.000 | 0.977 | **0.989** |
+| 3. Corpus teşhisiyle yapılan düzeltmeler | 44 | 0 | 0 | 1.000 | 1.000 | **1.000** |
 
 ### Kural bazında
 
@@ -27,11 +27,11 @@ Sonraki aşamalar corpus'tan alınan geri bildirimle iyileştirilmiş sonuçlard
 |---|---:|---:|:--:|---:|---:|---:|
 | CRY001 — eski/kırık algoritma | 1.000 | 1.000 | 12 / 0 / 0 | 1.000 | 1.000 | **1.000** |
 | CRY002 — güvensiz şifreleme modu | 1.000 | 1.000 | 8 / 0 / 0 | 1.000 | 1.000 | **1.000** |
-| CRY003 — koda gömülü anahtar/IV | 0.824 | 0.900 | 9 / 0 / 1 | 1.000 | 0.900 | **0.947** |
+| CRY003 — koda gömülü anahtar/IV | 0.824 | 0.900 | 10 / 0 / 0 | 1.000 | 1.000 | **1.000** |
 | CRY004 — zayıf rastgelelik | 0.727 | 0.800 | 6 / 0 / 0 | 1.000 | 1.000 | **1.000** |
 | CRY005 — kuantuma dayanıksız asimetrik | 1.000 | 1.000 | 8 / 0 / 0 | 1.000 | 1.000 | **1.000** |
 
-Birim testleri: 132 test, hepsi geçiyor. Corpus `tests/CorpusBuild` ile temiz derleniyor
+Birim testleri: 135 test, hepsi geçiyor. Corpus `tests/CorpusBuild` ile temiz derleniyor
 (semantik çözümlemenin geçerli olması buna bağlı).
 
 ## Corpus artık bir geliştirme kümesidir
@@ -85,22 +85,34 @@ yazıldı:
    çünkü bulgusunu parçaların bildirim satırlarına değil anahtarın kurulduğu satıra
    koyuyor.
 
+6. **Özet alma değeri gizlemez.** `SHA256.HashData(x)`, `hash.ComputeHash(x)` ve
+   benzerleri değer taşıyıcısı sayılıyor: özet geri döndürülemez ama
+   *belirlenimcidir*, yani sabit bir girdinin özeti de sabittir. Koda gömülü bir
+   metinden türetilen anahtar gizli değildir. Girdi dışarıdan geliyorsa (parametre,
+   ortam değişkeni) zincir orada kopar ve bulgu üretilmez.
+
 Yan düzeltme: statik çağrılarda (`string.Format`, `string.Concat`) "alıcı" bir değer değil
 tip adıdır; parça listesine alınmamalı.
 
-## Açık kalan tek fark
+## Açık fark kalmadı — son farkın teşhisi
 
-Yanlış pozitif yok; bir kaçırılan (FN) kaldı.
+Corpus'ta düzeltme gerekmedi; etiketler tutarlıydı. `KeyConcatAndZeroIv.cs` incelemesi:
+tarayıcının o dosyadaki tek bulgusu 20. satırdaydı (sıfır IV, `aes.IV` hedefi); 9./10.
+satırdaki `const` bildirimlerine bulgu konmuyordu. Yani "bulgu const satırına kayıyor,
+etiket birleştirme satırında" türünden bir tutarsızlık yoktu ve
+`KeyDerivedFromConstField`'daki etiket yerleşimiyle çelişki oluşmuyordu.
 
-**`CRY003/KeyConcatAndZeroIv.cs:17`** — tarayıcının bu dosyadaki tek bulgusu 20. satırda
-(sıfır IV, `aes.IV` hedefi). 9./10. satırlardaki `const` bildirimlerine bulgu konmuyor;
-yani "bulgu const satırına kayıyor, etiket ise birleştirme satırında" türünden bir
-tutarsızlık yok — `KeyDerivedFromConstField`'daki etiket yerleşimiyle çelişen bir durum
-oluşmuyor ve corpus'ta düzeltme gerekmedi. 17. satırdaki birleştirilmiş anahtar ise
-hiçbir biçimde bildirilmiyor: tanınan birleştirme biçimleri (string `+`, `$"..."`,
-`string.Concat`, `string.Join`, `string.Format`, `Enumerable.Concat`) dışında bir yolla
-kuruluyor ya da değişken parçası düşük entropili saymadığımız bir tipte (sayı/bool/enum
-dışında). Gereken bilgi: **17. satırdaki anahtar hangi ifadeyle kuruluyor?**
+Kaçırılan satır şuydu:
+
+```csharp
+aes.Key = SHA256.HashData(Enc.UTF8.GetBytes(Prefix + "-" + Suffix + tenant.Length));
+```
+
+Zincirin iç halkaları zaten çözülüyordu: `Enc` alias'ı sembol üzerinden `System.Text.Encoding`'e
+bağlanıyor, `Prefix + "-" + Suffix` semantic model tarafından tek bir sabite katlanıyor,
+`tenant.Length` ise entropi katmayan bir sayı olarak ayıklanıyor. Kopan tek halka en dıştaki
+**özet çağrısıydı**: `SHA256.HashData(...)` değer taşıyıcısı sayılmıyordu. Düzeltmeden sonra
+bulgu, anahtarın kurulduğu satıra konuyor.
 
 ## Kuralların tespit yüzeyi (özet)
 

@@ -56,6 +56,8 @@ public sealed class ValueOriginResolver
         "System.Array",
         "System.Linq.Enumerable",
         "System.Text.StringBuilder",
+        // Özet alma değeri gizlemez: sabit bir girdinin özeti de sabittir.
+        "System.Security.Cryptography.HashAlgorithm",
         "System.Span`1",
         "System.ReadOnlySpan`1",
         "System.Memory`1",
@@ -87,6 +89,11 @@ public sealed class ValueOriginResolver
         "PadRight",
         "Clone",
         "ToString",
+        "HashData",
+        "HashDataAsync",
+        "TryHashData",
+        "ComputeHash",
+        "ComputeHashAsync",
         "Select",
         "Take",
         "Skip",
@@ -434,7 +441,13 @@ public sealed class ValueOriginResolver
     /// <summary>
     /// <c>Encoding.UTF8.GetBytes(secret)</c>, <c>Convert.FromBase64String(secret)</c>,
     /// <c>secret.ToCharArray()</c> gibi çağrılar değeri taşır: kaynak, çağrının kendisi
-    /// değil içine giren sır taşıyan ifadedir. Yalnızca bilinen taşıyıcı tiplerin
+    /// değil içine giren sır taşıyan ifadedir.
+    ///
+    /// Özet çağrıları (<c>SHA256.HashData(x)</c>, <c>hash.ComputeHash(x)</c>) da bu
+    /// kapsamdadır. Özet değeri geri döndürülemez ama <em>belirlenimcidir</em>: sabit
+    /// bir girdinin özeti de sabittir, yani koda gömülü bir metinden türetilen anahtar
+    /// gizli değildir. Girdi dışarıdan geliyorsa (parametre, ortam değişkeni) zincir
+    /// orada kopar ve bulgu üretilmez. Yalnızca bilinen taşıyıcı tiplerin
     /// metotları ve yalnızca sır taşıyabilen tipteki argümanlar/alıcı izlenir; böylece
     /// <c>RandomNumberGenerator.GetBytes(32)</c> gibi aynı ada sahip üreticiler
     /// yanlışlıkla şeffaflaştırılmaz.
