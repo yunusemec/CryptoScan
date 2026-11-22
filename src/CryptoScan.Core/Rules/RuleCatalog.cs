@@ -14,6 +14,8 @@ public static class RuleCatalog
         => ImmutableArray.Create<ICryptoRule>(
             new BrokenAlgorithmRule(),
             new InsecureCipherModeRule(),
+            new HardcodedSecretRule(),
+            new WeakRandomnessRule(),
             new QuantumVulnerableAlgorithmRule());
 
     /// <summary>Uygulanmış kural kimlikleri.</summary>

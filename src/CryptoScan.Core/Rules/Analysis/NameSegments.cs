@@ -38,6 +38,58 @@ public static class NameSegments
         .Union(new[] { "token", "tokens", "otp", "credential", "credentials", "apikey" });
 
     /// <summary>
+    /// Anahtarın kendisini değil, onunla ilgili bir sayı/etiket/konumu gösteren
+    /// sözcükler: <c>KeySize</c>, <c>keyName</c>, <c>tokenCount</c>, <c>saltIndex</c>.
+    /// Bu sözcüklerden biri varsa ad anahtar malzemesi sayılmaz.
+    /// </summary>
+    public static readonly ImmutableHashSet<string> Measurement = ImmutableHashSet.Create(
+        StringComparer.OrdinalIgnoreCase,
+        "size",
+        "length",
+        "len",
+        "count",
+        "index",
+        "idx",
+        "offset",
+        "position",
+        "limit",
+        "max",
+        "min",
+        "number",
+        "version",
+        "id",
+        "type",
+        "kind",
+        "name",
+        "label",
+        "header",
+        "url",
+        "uri",
+        "endpoint",
+        "path",
+        "file",
+        "timeout",
+        "delay",
+        "interval",
+        "duration",
+        "attempt",
+        "attempts",
+        "retry",
+        "retries",
+        "port",
+        "format",
+        "pattern",
+        "prefix",
+        "suffix",
+        "algorithm",
+        "provider",
+        "store",
+        "policy",
+        "mode",
+        "enabled",
+        "required");
+
+    /// <summary>
     /// Koda gömülü sır aranırken kullanılan daha dar küme: "token"/"entropy" gibi
     /// kripto dışı bağlamda da sık geçen sözcükler buraya alınmadı.
     /// </summary>
