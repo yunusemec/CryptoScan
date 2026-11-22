@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Compile-only harness for tests/Corpus. Every corpus file lives in its own
+    namespace, so all 45 files can be built together as one class library.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Library</OutputType>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <!-- Default: build the whole corpus. Pass -p:CorpusFile=<path> to build one file alone. -->
+  <ItemGroup Condition="'$(CorpusFile)' == ''">
+    <Compile Include="..\Corpus\**\*.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(CorpusFile)' != ''">
+    <Compile Include="$(CorpusFile)" />
+  </ItemGroup>
+
+</Project>
