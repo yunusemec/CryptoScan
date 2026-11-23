@@ -4,3 +4,4 @@ obj/
 *.user
 findings.json
 evaluation.json
+cbom.json

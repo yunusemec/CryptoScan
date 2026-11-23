@@ -6,12 +6,14 @@ C# kaynak kodunu tarayıp kriptografik envanter (CBOM) çıkaran, hatalı kripto
 ## Teknoloji
 - .NET 8, C#
 - Roslyn (`Microsoft.CodeAnalysis.CSharp`): sözdizimi ağacı + semantic model. Regex ile tespit YOK; tip ve sembol çözümlemesiyle tespit.
-- Komut satırı aracı (CLI): `cryptoscan scan <klasör> --out findings.json`
-- Testler: xUnit
+- Komut satırı aracı (CLI): `cryptoscan scan <klasör> --out findings.json`,
+  `cryptoscan cbom <klasör> --out cbom.json`
+- Testler: xUnit. CBOM çıktısı, depoda tutulan resmî CycloneDX 1.6 JSON
+  şemasıyla doğrulanır (`tests/CryptoScan.Tests/Schemas/`, JsonSchema.Net).
 
 ## Klasör yapısı
 ```
-src/CryptoScan.Core/      # kurallar, tarayıcı motoru, bulgu modeli
+src/CryptoScan.Core/      # kurallar, tarayıcı motoru, bulgu modeli, envanter + CBOM
 src/CryptoScan.Cli/       # komut satırı
 tests/CryptoScan.Tests/   # birim testleri
 tests/Corpus/             # etiketli test örnekleri (Yunus yazar)
@@ -34,7 +36,10 @@ Her bulgu: kural kimliği, dosya, satır, sütun, önem derecesi, kısa açıkla
 - `tests/Corpus/` içindeki dosyaları ve `// EXPECT:` etiketlerini **asla değiştirme, ekleme, silme**. Corpus ayrı bir oturumda, tarayıcı kodu görülmeden üretildi, Yunus tarafından kontrol edilip donduruldu; ölçümün geçerliliği buna bağlı. Corpus'ta bir hata görürsen sadece bildir.
 - Kural yazarken `tests/Corpus/` altındaki `.cs` dosyalarını ve `README.md`'yi **okuma**. Corpus sadece `tools/Evaluate` ile, kural bittikten sonra çalıştırılır. Kuralları kendi birim testlerinle (inline örnekler) geliştir.
 - Bir kuralın corpus skorunu yükseltmek için corpus'a özel hack yazma (dosya adına, satır numarasına bakmak vb.).
-- Kapsam dışı (sonraki aşamalar): CBOM çıktısı, LLM düzeltici, doğrulayıcı, diğer diller. Sorulmadan bunlara başlama.
+- Kapsam dışı (sonraki aşamalar): LLM düzeltici, doğrulayıcı, diğer diller. Sorulmadan bunlara başlama.
+- Envanter/CBOM kuralların yanında **ayrı bir geçiştir** (`ScanRequest.CollectInventory`,
+  varsayılan kapalı). Envantere dokunan değişiklikler beş kuralın davranışını
+  değiştirmemeli; v1 ve v2 Evaluate skorları sabit kalmalı (1.000 ve 0.872).
 
 ## Corpus etiket biçimi
 Her `.cs` dosyasında, hatalı satırın hemen üstünde:
@@ -63,7 +68,11 @@ Corpus derleme projesi: `tests/CorpusBuild/` (`dotnet build tests/CorpusBuild`).
 4. **M4** – LLM düzeltici: bulgu + kod parçası → yama önerisi.
 5. **M5** – Doğrulayıcı: yamayı uygula → derle → testleri koş → yeniden tara.
 
-Şu anki hedef: **M3** (M1 ve M2 tamam: beş kural da yazıldı ve ölçüldü).
+Şu anki hedef: **M4** (M1, M2 ve M3 tamam).
+
+M3 (`docs/M3-cbom.md`): envanter geçişi + CycloneDX 1.6 CBOM çıktısı
+(`cryptoscan cbom`), her varlıkta kuantum durumu, çıktı resmî şemayla
+doğrulanıyor. Beş kuralın davranışı değişmedi: v1 F1 = 1.000, v2 F1 = 0.872.
 
 M2 ölçümü (`docs/M2-olcum.md`): kör ilk ölçümde toplam F1 = 0.929; corpus teşhisiyle
 yapılan düzeltmelerden sonra beş kuralın hepsi 44/44, F1 = 1.000. **Corpus artık bir

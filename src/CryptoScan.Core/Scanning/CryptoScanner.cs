@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
+using CryptoScan.Core.Inventory;
 using CryptoScan.Core.Model;
 using CryptoScan.Core.Rules;
 using Microsoft.CodeAnalysis;
@@ -82,23 +83,37 @@ public sealed class CryptoScanner
             ? CollectCompilationErrors(parsed.Compilation, cancellationToken)
             : ImmutableArray<string>.Empty;
 
+        var orderedFindings = findings
+            .OrderBy(finding => finding.File, StringComparer.Ordinal)
+            .ThenBy(finding => finding.Line)
+            .ThenBy(finding => finding.Column)
+            .ThenBy(finding => finding.RuleId, StringComparer.Ordinal)
+            .ToImmutableArray();
+
+        // Envanter ayrı bir geçiştir: kurallardan sonra, aynı derleme ve aynı
+        // semantic model'ler üzerinde çalışır. Bulguları yalnızca varlıklarla
+        // eşleştirmek için okur, değiştirmez.
+        var inventory = request.CollectInventory
+            ? CryptoInventoryCollector.Collect(
+                parsed.Compilation,
+                parsed.Trees,
+                orderedFindings,
+                cancellationToken)
+            : CryptoInventory.Empty;
+
         stopwatch.Stop();
 
         return new ScanResult
         {
             Root = request.RootPath,
-            Findings = findings
-                .OrderBy(finding => finding.File, StringComparer.Ordinal)
-                .ThenBy(finding => finding.Line)
-                .ThenBy(finding => finding.Column)
-                .ThenBy(finding => finding.RuleId, StringComparer.Ordinal)
-                .ToImmutableArray(),
+            Findings = orderedFindings,
             FileCount = sources.Count,
             RuleIds = activeRules.Select(rule => rule.RuleId).ToImmutableArray(),
             StartedAt = startedAt,
             Duration = stopwatch.Elapsed,
             CompilationErrors = compilationErrors,
             RuleErrors = ruleErrors.ToImmutable(),
+            Inventory = inventory,
         };
     }
 

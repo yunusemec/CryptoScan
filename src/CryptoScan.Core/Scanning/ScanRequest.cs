@@ -18,4 +18,11 @@ public sealed record ScanRequest
     /// için pahalıdır; eksik referans teşhisi dışında gerekmez.
     /// </summary>
     public bool CollectCompilationDiagnostics { get; init; }
+
+    /// <summary>
+    /// Kriptografik envanteri de topla (CBOM çıktısının kaynağı). Kuralların
+    /// yanında ayrı bir geçiş çalıştırdığı için varsayılan olarak kapalıdır;
+    /// bulgular bu seçenekten etkilenmez.
+    /// </summary>
+    public bool CollectInventory { get; init; }
 }

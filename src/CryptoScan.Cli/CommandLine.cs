@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using CryptoScan.Core.Model;
 using CryptoScan.Core.Output;
 using CryptoScan.Core.Rules;
@@ -40,6 +41,7 @@ public static class CommandLine
             return command switch
             {
                 "scan" => RunScan(args.Skip(1).ToArray(), output, error),
+                "cbom" => RunCbom(args.Skip(1).ToArray(), output, error),
                 "rules" => RunRules(output),
                 _ => UnknownCommand(command, error),
             };
@@ -55,6 +57,7 @@ public static class CommandLine
     {
         error.WriteLine($"hata: bilinmeyen komut: {command}");
         error.WriteLine("kullanim: cryptoscan scan <klasor> [--out findings.json]");
+        error.WriteLine("          cryptoscan cbom <klasor> [--out cbom.json]");
         return ExitError;
     }
 
@@ -213,6 +216,208 @@ public static class CommandLine
         _ => "bilgi",
     };
 
+    /// <summary>
+    /// cbom komutu: envanter geçişini de çalıştırır ve sonucu CycloneDX 1.6
+    /// CBOM belgesi olarak yazar. Ekrana varlık listesi ve kısa bir özet gider.
+    /// </summary>
+    private static int RunCbom(string[] args, TextWriter output, TextWriter error)
+    {
+        string? path = null;
+        string? outPath = null;
+        string? serialNumber = null;
+        var format = "text";
+        var quiet = false;
+
+        for (var index = 0; index < args.Length; index++)
+        {
+            var argument = args[index];
+
+            switch (argument)
+            {
+                case "--out" or "-o":
+                    outPath = NextValue(args, ref index, argument);
+                    break;
+
+                case "--format" or "-f":
+                    format = NextValue(args, ref index, argument).ToLowerInvariant();
+                    break;
+
+                case "--serial":
+                    serialNumber = NextValue(args, ref index, argument);
+                    break;
+
+                case "--quiet" or "-q":
+                    quiet = true;
+                    break;
+
+                default:
+                    if (argument.StartsWith('-'))
+                    {
+                        error.WriteLine($"hata: bilinmeyen secenek: {argument}");
+                        return ExitError;
+                    }
+
+                    if (path is not null)
+                    {
+                        error.WriteLine($"hata: birden fazla yol verildi: {path}, {argument}");
+                        return ExitError;
+                    }
+
+                    path = argument;
+                    break;
+            }
+        }
+
+        if (path is null)
+        {
+            error.WriteLine("hata: taranacak klasor belirtilmedi.");
+            error.WriteLine("kullanim: cryptoscan cbom <klasor> [--out cbom.json]");
+            return ExitError;
+        }
+
+        if (format is not ("text" or "json"))
+        {
+            error.WriteLine($"hata: bilinmeyen bicim: {format} (text veya json)");
+            return ExitError;
+        }
+
+        if (serialNumber is not null && !IsSerialNumber(serialNumber))
+        {
+            error.WriteLine($"hata: seri numarasi 'urn:uuid:...' biciminde olmali: {serialNumber}");
+            return ExitError;
+        }
+
+        var result = new CryptoScanner().Scan(new ScanRequest
+        {
+            RootPath = path,
+            CollectInventory = true,
+        });
+
+        var options = new CbomOptions { SerialNumber = serialNumber };
+
+        if (format == "json")
+        {
+            output.WriteLine(CbomJsonWriter.ToJson(result, options));
+        }
+        else
+        {
+            WriteInventoryReport(result, output, listAssets: !quiet);
+        }
+
+        if (outPath is not null)
+        {
+            CbomJsonWriter.Write(result, outPath, options);
+
+            if (format != "json")
+            {
+                output.WriteLine($"CBOM yazildi: {outPath} (CycloneDX {CbomJsonWriter.SpecVersion})");
+            }
+        }
+
+        foreach (var ruleError in result.RuleErrors)
+        {
+            error.WriteLine($"uyari: kural hatasi: {ruleError}");
+        }
+
+        return ExitSuccess;
+    }
+
+    /// <summary>
+    /// Varlık listesi ve kısa özet. Liste riskten güvene doğru sıralanır: önce
+    /// klasik olarak zayıf, sonra kuantuma dayanıksız varlıklar. Özet
+    /// <paramref name="listAssets"/> kapalıyken de yazılır.
+    /// </summary>
+    private static void WriteInventoryReport(ScanResult result, TextWriter output, bool listAssets)
+    {
+        var assets = result.Inventory.Assets
+            .OrderBy(asset => StatusRank(asset.QuantumStatus))
+            .ThenBy(asset => asset.Name, StringComparer.Ordinal)
+            .ToArray();
+
+        if (!listAssets)
+        {
+            // Yalnizca ozet.
+        }
+        else if (assets.Length == 0)
+        {
+            output.WriteLine("Kriptografik varlik bulunamadi.");
+        }
+        else
+        {
+            var nameWidth = assets.Max(asset => asset.Name.Length);
+            var detailWidth = assets.Max(asset => Describe(asset).Length);
+            var statusWidth = assets.Max(asset => CycloneDxNames.QuantumStatusLabel(asset.QuantumStatus).Length);
+
+            foreach (var asset in assets)
+            {
+                var status = CycloneDxNames.QuantumStatusLabel(asset.QuantumStatus);
+                var findings = asset.RelatedRuleIds.IsDefaultOrEmpty
+                    ? "-"
+                    : string.Join(",", asset.RelatedRuleIds);
+
+                output.WriteLine(
+                    $"{asset.Name.PadRight(nameWidth)}  "
+                    + $"{Describe(asset).PadRight(detailWidth)}  "
+                    + $"{status.PadRight(statusWidth)}  "
+                    + $"{asset.Occurrences.Length,3} konum  {findings}");
+            }
+
+            output.WriteLine();
+        }
+
+        output.WriteLine(
+            $"{result.FileCount} dosya tarandi, {result.Findings.Length} bulgu "
+            + $"({result.Duration.TotalMilliseconds:F0} ms)");
+        output.WriteLine(
+            $"Toplam varlik: {result.Inventory.TotalCount}   "
+            + $"Riskli: {result.Inventory.AtRiskCount}   "
+            + $"Kuantuma dayaniksiz: {result.Inventory.QuantumVulnerableCount}");
+        output.WriteLine(
+            $"  (klasik olarak zayif: {result.Inventory.ClassicallyWeakCount}, "
+            + $"kuantuma dayanikli: {result.Inventory.QuantumResistantCount}, "
+            + $"toplam konum: {result.Inventory.OccurrenceCount})");
+    }
+
+    /// <summary>Varlığın türü ve okunabilen parametreleri: "block-cipher 256 bit PKCS7".</summary>
+    private static string Describe(CryptoAsset asset)
+    {
+        var parts = new List<string>
+        {
+            asset.AssetType == CryptoAssetType.Algorithm
+                ? CycloneDxNames.Primitive(asset.Primitive)
+                : CycloneDxNames.MaterialType(asset.MaterialType ?? RelatedCryptoMaterialType.Unknown),
+        };
+
+        if (asset.KeySizeBits is { } keySize)
+        {
+            parts.Add($"{keySize.ToString(CultureInfo.InvariantCulture)} bit");
+        }
+
+        if (asset.PaddingName is { } padding)
+        {
+            parts.Add(padding);
+        }
+
+        if (asset.Iterations is { } iterations)
+        {
+            parts.Add($"{iterations.ToString(CultureInfo.InvariantCulture)} yineleme");
+        }
+
+        return string.Join(" ", parts);
+    }
+
+    private static int StatusRank(QuantumStatus status) => status switch
+    {
+        QuantumStatus.ClassicallyWeak => 0,
+        QuantumStatus.QuantumVulnerable => 1,
+        QuantumStatus.Unknown => 2,
+        _ => 3,
+    };
+
+    private static bool IsSerialNumber(string value)
+        => value.StartsWith("urn:uuid:", StringComparison.Ordinal)
+           && Guid.TryParseExact(value["urn:uuid:".Length..], "D", out _);
+
     private static int RunRules(TextWriter output)
     {
         output.WriteLine("Uygulanmis kurallar:");
@@ -252,16 +457,24 @@ public static class CommandLine
         output.WriteLine();
         output.WriteLine("kullanim:");
         output.WriteLine("  cryptoscan scan <klasor|dosya> [secenekler]");
+        output.WriteLine("  cryptoscan cbom <klasor|dosya> [secenekler]");
         output.WriteLine("  cryptoscan rules");
         output.WriteLine();
-        output.WriteLine("secenekler:");
+        output.WriteLine("scan secenekleri:");
         output.WriteLine("  -o, --out <dosya>        bulgulari JSON olarak bu dosyaya yaz");
         output.WriteLine("  -r, --rules <CRY002,..>  yalnizca bu kurallari calistir");
         output.WriteLine("  -f, --format <text|json> ekran ciktisinin bicimi (varsayilan: text)");
         output.WriteLine("      --fail-on-findings   bulgu varsa 1 ile cik");
         output.WriteLine("      --verbose            hedef kodun derleme hatalarini da goster");
         output.WriteLine();
+        output.WriteLine($"cbom secenekleri (CycloneDX {CbomJsonWriter.SpecVersion} kriptografik envanter):");
+        output.WriteLine("  -o, --out <dosya>        CBOM belgesini bu dosyaya yaz");
+        output.WriteLine("  -f, --format <text|json> ekran ciktisinin bicimi (varsayilan: text)");
+        output.WriteLine("      --serial urn:uuid:.. belge seri numarasini sabitle (yinelenebilir cikti)");
+        output.WriteLine("  -q, --quiet              varlik listesini yazdirma");
+        output.WriteLine();
         output.WriteLine("ornek:");
         output.WriteLine("  cryptoscan scan ./src --out findings.json");
+        output.WriteLine("  cryptoscan cbom ./src --out cbom.json");
     }
 }

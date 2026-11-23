@@ -30,4 +30,11 @@ public sealed record ScanResult
 
     /// <summary>Bir kural çökerse tarama durmaz; hata buraya yazılır.</summary>
     public ImmutableArray<string> RuleErrors { get; init; } = ImmutableArray<string>.Empty;
+
+    /// <summary>
+    /// Kriptografik envanter; yalnızca
+    /// <see cref="ScanRequest.CollectInventory"/> açıkken doldurulur
+    /// (<see cref="CryptoInventory.Collected"/> bunu söyler).
+    /// </summary>
+    public CryptoInventory Inventory { get; init; } = CryptoInventory.Empty;
 }
