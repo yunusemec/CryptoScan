@@ -33,7 +33,10 @@ CorpusV3/            git DIŞI, izole klasör – sadece Gemini corpus üretimi
 7. Yunus onaylar, merge eder (`gh pr merge --squash`).
 
 **Kurallar:**
-- Kendi worktree'n dışındaki klasörlere yazma. `master`'a doğrudan commit/push yok.
+- Kendi worktree'n dışındaki klasörlere yazma. `master`'a doğrudan commit/push yok. Tek istisna: kartında açıkça "çalışma yeri: master" yazan kurulum/bakım görevleri.
+- Görev dalını ilk kez gönderirken: `git push -u origin <ajan>/<id>-<ad>`.
+- Kartın gövdesini değiştirme; sadece sonuna **Rapor** bölümünü ekle.
+- **Hold-out üretim kartları depoya girmez.** Yeni bir test kümesinin şartnamesi (dağılım, odak noktaları) sadece izole üretim klasöründe durur; geliştirici ajan onu görmemeli. Ölçüm bitince şartname `docs/` altına eklenebilir.
 - Başka ajanın açık dalına commit atma; bir sorun görürsen PR yorumu yaz.
 - Commit mesajları Türkçe, kısa, görev kimliğiyle başlar: `T-004: ...`
 - Her PR'da: `dotnet build` temiz, `dotnet test` yeşil, v1 ve v2 Evaluate skorları raporda.
@@ -91,7 +94,7 @@ Güncel skorlar: v1 F1 = 1.000 (geliştirme), v2 kör F1 = **0.817**, v2 düzelt
 | M3 | Envanter + CycloneDX 1.6 CBOM | ✅ (`docs/M3-cbom.md`) |
 | M4 | LLM katmanı: (a) aday sınıflandırma (CRY004/CRY003 için "bu değer güvenlik amaçlı mı?"), (b) düzeltme önerisi | tasarım aşamasında, karar Yunus'ta |
 | M5 | Doğrulayıcı: yama → derle → test → yeniden tara | — |
-| v3 | Gemini'nin ürettiği hold-out (farklı model) | — |
+| v3 | Gemini'nin ürettiği hold-out (farklı model). Not: şartnamenin ilk hâli 30 Kasım'da T-001 sırasında Claude Code tarafından okundu (örnek yok, sadece dağılım ve odak); ölçüm raporunda bu sınırlama yazılacak. | üretiliyor |
 | GD | Gerçek dünya örneklemi (GitHub C# projeleri) | — |
 | Demo | README, GitHub Action, public repo | — |
 
