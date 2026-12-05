@@ -1,0 +1,97 @@
+# Kararlar: CryptoScan (YMH455 Bitirme Projesi)
+
+Son güncelleme: 06.12.2026
+
+Bu dosya projenin tek doğruluk kaynağıdır. Her ajan göreve başlamadan önce baştan sona okur.
+
+## Kullanım kuralları
+- `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` ya da bir görev kartı bu dosyayla çelişirse bu dosya geçerlidir.
+- Ajanlar bu dosyayı ve öteki beyin dosyalarını (K-26) değiştirmez. Öneriler görev sonu özetinde "Karar önerileri" başlığıyla yazılır.
+- Küçük teknik kararları Claude Code verir ve buraya işler; kapsam, ölçüm protokolü ve bütçe kararları beyindedir (K-20). Ölçümü etkileyebilecek ve burada yazmayan bir karar gerekiyorsa uygulama: seçenekleri yazıp sor.
+- Özetlerde ve commit mesajlarında kararlara numarasıyla atıf yapılır (ör. K-12).
+
+## 1. Proje ve kapsam
+- **K-01** Proje: "CryptoScan – Yapay Zekâ Destekli Kriptografik Kod Analizi ve Kuantum Sonrası Geçiş Aracı". Fırat Üniversitesi Teknoloji Fakültesi Yazılım Mühendisliği, YMH455 Bitirme Projesi; danışman Prof. Dr. Fatih Özkaynak. TÜBİTAK 2209-A başvurusuyla aynı kapsam (bireysel, 9 ay, 12.000 TL: API + bulut GPU).
+- **K-02** Problem ve hedef kullanıcı: C# kodundaki hatalı/eski kriptografi ve kuantuma dayanıksız algoritmalar fark edilmeden kalıyor; kurumların kuantum sonrası geçiş için kriptografik envantere (CBOM) ihtiyacı var. Hedef kullanıcı büyük kurumların yazılım/güvenlik ekipleri.
+- **K-03** Kapsam: yalnızca C#, beş kural (K-05). Kapsam dışı: diğer diller, IDE eklentisi.
+- **K-04** Mimari: C# proje → tarayıcı (Roslyn semantic model, değer izleme) → bulgular + envanter → CBOM (CycloneDX 1.6) → LLM katmanı (aday sınıflandırma + düzeltme önerisi) → doğrulayıcı (yama → derle → test → yeniden tara).
+
+## 2. Tarayıcı ve kurallar
+- **K-05** Kurallar:
+
+  | Kimlik | Tespit | Örnek |
+  |---|---|---|
+  | CRY001 | Eski/kırık algoritma | `MD5`, `SHA1`, `DES`, `TripleDES`, `RC2` |
+  | CRY002 | Güvensiz şifreleme modu | `CipherMode.ECB`, `EncryptEcb` |
+  | CRY003 | Koda gömülü / tahmin edilebilir anahtar/IV | gömülü literal, doldurulmayan tampon |
+  | CRY004 | Zayıf rastgelelik | güvenlik amaçlı `System.Random` |
+  | CRY005 | Kuantuma dayanıksız asimetrik | `RSA`, `DSA`, `ECDsa`, `ECDiffieHellman` |
+
+- **K-06** Teknoloji: .NET 8 hedef (makinede .NET 9 SDK), C#. Roslyn `Microsoft.CodeAnalysis.CSharp` 4.8: sözdizimi ağacı + semantic model. **Regex ile tespit yok**; tespit tip ve sembol çözümlemesine dayanır. Testler xUnit.
+- **K-07** CLI: `cryptoscan scan <klasör> --out findings.json`, `cryptoscan cbom <klasör> --out cbom.json`, `cryptoscan rules`.
+- **K-08** Bulgu modeli: kural kimliği, dosya, satır, sütun, önem derecesi, kısa açıklama, algoritma adı, isteğe bağlı `RelatedLines`.
+- **K-09** Satır kuralı: bulgu sorunun *kaynağında*. CRY001/005: algoritmanın oluşturulduğu/seçildiği satır. CRY002: ECB değerinin koda girdiği satır. CRY003: tek literal → tanımlandığı satır; birleştirme → birleştirme satırı; doldurulmayan tampon → ayrıldığı satır. CRY004: `Random` çıktısının üretildiği satır. Değerin sonradan kullanıldığı satırlar `RelatedLines`'a gider.
+- **K-10** Envanter/CBOM kurallardan ayrı bir geçiştir (`ScanRequest.CollectInventory`, varsayılan kapalı). Envantere dokunan bir değişiklik beş kuralın davranışını değiştirmez. CBOM resmî CycloneDX 1.6 şemasıyla doğrulanır (`docs/M3-cbom.md`).
+
+## 3. Ölçüm ve kör test disiplini
+Raporun güvenilirliği bu bölüme bağlıdır. İhlal edilirse ölçüm çöpe gider.
+- **K-11** Corpus dosyalarına dokunulmaz. `tests/Corpus*/` altındaki `.cs` dosyaları ve `// EXPECT:` etiketleri değiştirilmez, eklenmez, silinmez; hata görülürse yalnızca raporlanır. CI bunu `tests/corpus.lock` ile denetler (K-22).
+- **K-12** Kural geliştiren ajan `tests/Corpus*/` altındaki `.cs` dosyalarını ve corpus not dosyalarını okumaz. Kurallar inline birim testleriyle geliştirilir; corpus yalnızca `tools/Evaluate` ile, iş bittikten sonra koşturulur.
+- **K-13** Corpus'a özel kod yok: dosya adına, satır numarasına, namespace'e bakan kod yazılmaz.
+- **K-14** Hold-out üretimi izoledir: depoyu hiç görmemiş taze bir oturumda, depo dışındaki bir klasörde yapılır. Üreten oturum tarayıcı kodunu, önceki corpus'ları ve `docs/`'u görmez; bilgi aktarımı için kalıcı hafıza kullanılmaz. Hold-out şartnameleri (dağılım, odak) depoya girmez; ölçüm bittikten sonra `docs/` altına eklenebilir.
+- **K-15** Hold-out bir kez ölçülür ve sonuç olduğu gibi raporlanır. Sonuca bakılarak düzeltme yapılırsa o küme geliştirme kümesine dönüşür; düzeltmenin etkisi bir sonraki hold-out'ta ölçülür.
+- **K-16** Gerileme: her birleştirmede v1 ve v2 Evaluate çalışır; bir skor düşerse açıkça yazılır. CI eşikleri K-22'de.
+- **K-17** Raporlanacak sayılar: v1 kör ilk ölçüm F1 0.929 (sonra geliştirme kümesi, 1.000). **v2 kör F1 0.817 (kesinlik 0.950, duyarlılık 0.717) ana sayıdır**; sembol düzeltmelerinden sonra 0.872 (geliştirme). Kalan 12 FN (CRY004 ve CRY003'ün tahmin edilebilir birleştirme kısmı) M4'e bırakıldı. Yorum: sembol/tip tabanlı tespit genelleşiyor, amaç anlamayı gerektiren tespit genelleşmiyor; LLM katmanının gerekçesi budur.
+- **K-18** v3 hold-out sınırlaması: v3 şartnamesinin ilk hâli (örnek yok, yalnızca dağılım ve odak) 30.11.2026'da T-001 sırasında Claude Code tarafından okundu; şartname git geçmişinde (`5d820f8`) duruyor. v3 ölçüm raporunda bu yazılır. Tam kör üst sınır için şartnamesi depoya hiç girmemiş bir v4 gerekir.
+- **K-19** Ölçülmemiş bir hold-out (`Desktop/CorpusV3/` ya da depoya eklenmiş `tests/CorpusV3/`) ölçüm kartı gelmeden açılmaz, içeriğine ima edilmez.
+
+## 4. Ekip, araçlar ve akış
+- **K-20** Roller. Beyin: Yunus ve proje sohbetindeki Claude (kapsam, protokol, görev tanımları, rapor). Uygulayıcılar: Claude Code (ana geliştirici: tarayıcı, kurallar, envanter/CBOM, LLM katmanı, doğrulayıcı; Gemini'yi yönetir ve işini birleştirir) ve Gemini (Antigravity CLI `agy`: hold-out üretimi, mekanik işler, yan işler). Mekanik ve iyi tanımlı işler Gemini'ye; tasarım, protokol, değerlendirme ve rapor Claude'da.
+- **K-21** `data/`, `results/`, dış depolar ve gizli bilgiler (`.env`, API anahtarları) git'e girmez. Her deney/çalıştırma bir config dosyasından çalışır (kodda sabit sayı yok) ve `results/<yyyyMMdd-HHmmss>_<ad>/` altına çıktıları, `metrics.csv`'yi, config kopyasını, donanım ve git commit bilgisini yazar.
+- **K-22** CI (`.github/workflows/tests.yml`, her push ve PR'da, Ubuntu): Python yardımcı testleri (`tools/python_tests`, pytest), corpus kilidi (`python tools/corpus_lock.py --check`), v2 yapı denetimi (`tests/CorpusV2Build/validate_corpus.py`), `dotnet build`, `dotnet test`, Evaluate v1 `--fail-on-mismatch` (tam isabet) ve Evaluate v2 `--min-f1 0.872`. Skor bilerek yükselirse eşik burada ve workflow'da birlikte güncellenir. Kilit yalnızca yeni bir corpus depoya eklenince `--write` ile yenilenir.
+- **K-23** Dallar ve klasörler:
+
+  | Klasör (Masaüstü) | Dal | Kim |
+  |---|---|---|
+  | `CryptoScan/` | `master` | Bitmiş ve testleri geçen hâl. Kod yazılmaz; yalnızca `dev`'den `--no-ff` birleştirme. |
+  | `CryptoScan-claude/` (worktree) | `dev` | Claude Code'un çalışma dalı. |
+  | `CryptoScan-gemini/` (worktree) | `gemini/<T-id>-<ad>` | Gemini. `git merge dev` ile güncellenir. |
+  | `CorpusV3/` vb. (git dışı) | — | Yalnızca izole hold-out üretimi (K-14). |
+
+  Ana dal adı `master` olarak kaldı (devirdeki "main" ile aynı rol): GitHub varsayılan dalı, eski commit ve belge bağlantıları bozulmasın diye yeniden adlandırılmadı. Gemini dalını Claude Code inceler (diff + `dotnet test` + Evaluate) ve `dev`'e `--no-ff` ile birleştirir; Gemini push yapmaz. `dev` → `master` birleştirmesi bir kilometre taşı ya da görev bitince, CI yeşilken Claude Code tarafından yapılır. Bu düzen T-001'deki PR akışının yerini aldı (06.12.2026).
+- **K-24** Görev kartları `T-XXX` numarasıyla sürer. Gemini kartları, özetleri ve günlükleri depo dışında `Desktop/gorevler/bitirme/` altındadır (`T-XXX_<konu>.md`, `T-XXX_ozet.md`, `T-XXX_agy.log`). İzlenebilirlik için Gemini dalı birleştirilirken kart ve özet `tasks/` altına kopyalanır; hold-out kartları bunun dışındadır (K-14). Claude Code'un kendi işleri commit mesajlarında ve görev sonu özetinde izlenir.
+- **K-25** `agy` headless çağrısı: `agy -p "<görev>" --settings C:\Users\yyunu\Desktop\gorevler\bitirme\agy_settings.json --add-dir C:\Users\yyunu\Desktop\gorevler\bitirme`, çalışma klasörü `CryptoScan-gemini/`. `--settings` olmadan headless komut izinleri reddedilir; gereken komut izin listesine eklenir. Hold-out üretiminde çalışma klasörü yalnızca izole klasördür ve depo eklenmez.
+- **K-26** Beyin dosyaları: `kararlar.md`, `AGENTS.md`, `GEMINI.md`, `CLAUDE.md`. `AGENTS.md` kısa ortak ajan talimatıdır; `GEMINI.md` yalnızca onu içe aktarır (`@./AGENTS.md`). Uygulayıcı ajanlar bu dosyalara dokunmaz; Claude Code beynin kararlarını işler.
+- **K-27** Görev sonu özeti (her ajanda aynı): durum, ne yapıldı, eklenen/değişen dosyalar, sayılar (tablo: birim test sayısı, build/test sonucu, kod değiştiyse v1/v2 Evaluate), açık sorular/riskler, karar önerileri.
+- **K-28** Commit mesajları Türkçe, kısa, görev kimliğiyle başlar (`T-004: ...`). Commit ve PR metinlerine model adı yazılmaz. Kodun çekirdek adımları Türkçe yorumlarla açıklanır.
+- **K-29** Python yardımcı betikleri `tools/` altında, testleri `tools/python_tests/` altında (pytest) durur ve CI'da koşar.
+- **K-30** Literatür taraması proje sohbetindeki Claude'da (Consensus Remote Control oturumunda yok); thread künye bilgisini (cilt/sayı/sayfa) web aramasıyla doğrular.
+
+## 5. Kilometre taşları
+| # | İş | Durum |
+|---|---|---|
+| M1 | İskelet + CRY002 + Evaluate | ✅ 22.11.2026 |
+| M2 | Kalan 4 kural | ✅ 23.11.2026 (`docs/M2-olcum.md`) |
+| v2 | Hold-out kör ölçüm | ✅ F1 0.817 (`docs/v2-olcum.md`) |
+| M3 | Envanter + CycloneDX 1.6 CBOM | ✅ 23.11.2026 (`docs/M3-cbom.md`) |
+| T-001/T-003 | İki ajanlı düzen | ✅ 30.11.2026 |
+| T-004 | Çalışma düzeni devri (dev, kararlar.md, CI, agy) | ✅ 06.12.2026 |
+| v3 | Gemini'nin ürettiği hold-out | `Desktop/CorpusV3/` dolu; durumu ve ölçüm zamanı A-2 |
+| M4 | LLM katmanı: (a) CRY004/CRY003 adaylarını "güvenlik amaçlı mı?" diye sınıflandırma (hibrit), (b) düzeltme önerisi; 2209-A hipotezleri (H1–H3) burada sınanır | tasarım, A-1 |
+| M5 | Doğrulayıcı; "N hatanın %X'i düzeltildi" tablosu | — |
+| GD | Gerçek dünya örneklemi (GitHub'dan C# projeleri) | — |
+| Demo | README, GitHub Action, public repo | A-4 |
+
+## 6. Açık kararlar
+- **A-1** M4 LLM katmanı: model/sağlayıcı, prompt tasarımı, değerlendirme ölçütleri ve bütçe (2209-A sonucu bekleniyor). Beyin.
+- **A-2** v3 hold-out: `Desktop/CorpusV3/` tamamlandı mı, ölçüm (tek seferlik) ne zaman. Beyin.
+- **A-3** GD örneklem ölçütleri (kaç proje, seçim kuralı, bulguların elle doğrulanma biçimi). Claude Code öneri hazırlar, beyin onaylar.
+- **A-4** Reponun public yapılma zamanı. Yunus.
+
+## 7. Karar geçmişi
+| Tarih | Karar |
+|---|---|
+| 22.11.2026 | K-05–K-09: beş kural, Roslyn semantik tespit, bulgu modeli ve satır kuralı (M1–M2). |
+| 23.11.2026 | K-15, K-17: v2 tek seferlik kör ölçüm (F1 0.817); sonrasında v2 geliştirme kümesi. K-10: envanter ayrı geçiş, CycloneDX 1.6 (M3). |
+| 30.11.2026 | K-11–K-14: kör test disiplini AGENTS.md'ye yazıldı; hold-out şartnamesi depodan çıkarıldı. K-18: v3 sınırlama notu (T-001, T-003). |
+| 06.12.2026 | YMH463 çalışma düzeni devri (T-004): kararlar tek kaynakta toplandı (K-01–K-30); `dev` dalı ve worktree düzeni (K-23), Gemini = `agy` ve kartlar `gorevler/bitirme/` (K-24, K-25), CI ve corpus kilidi (K-22), sonuç/config düzeni (K-21). |
