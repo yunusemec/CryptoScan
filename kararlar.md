@@ -43,12 +43,13 @@ Raporun güvenilirliği bu bölüme bağlıdır. İhlal edilirse ölçüm çöpe
 - **K-16** Gerileme: her birleştirmede v1 ve v2 Evaluate çalışır; bir skor düşerse açıkça yazılır. CI eşikleri K-22'de.
 - **K-17** Raporlanacak sayılar: v1 kör ilk ölçüm F1 0.929 (sonra geliştirme kümesi, 1.000). **v2 kör F1 0.817 (kesinlik 0.950, duyarlılık 0.717) ana sayıdır**; sembol düzeltmelerinden sonra 0.872 (geliştirme). Kalan 12 FN (CRY004 ve CRY003'ün tahmin edilebilir birleştirme kısmı) M4'e bırakıldı. Yorum: sembol/tip tabanlı tespit genelleşiyor, amaç anlamayı gerektiren tespit genelleşmiyor; LLM katmanının gerekçesi budur.
 - **K-18** v3 hold-out sınırlaması: v3 şartnamesinin ilk hâli (örnek yok, yalnızca dağılım ve odak) 30.11.2026'da T-001 sırasında Claude Code tarafından okundu; şartname git geçmişinde (`5d820f8`) duruyor. v3 ölçüm raporunda bu yazılır. Tam kör üst sınır için şartnamesi depoya hiç girmemiş bir v4 gerekir.
-- **K-19** Ölçülmemiş bir hold-out (`Desktop/CorpusV3/` ya da depoya eklenmiş `tests/CorpusV3/`) ölçüm kartı gelmeden açılmaz, içeriğine ima edilmez.
+- **K-19** Ölçülmemiş bir hold-out (git dışı izole klasörde ya da depoya yeni eklenmiş bir `tests/CorpusVN/`) ölçüm kartı gelmeden açılmaz, içeriğine ima edilmez.
+- **K-31** v3 hold-out 06.12.2026'da bir kez kör ölçüldü (tarayıcı `ec9a5dd`): **F1 0.870 (kesinlik 0.952, duyarlılık 0.800)**; CRY001/002/005 tam isabet, CRY003 0.706, CRY004 0.462 (`docs/v3-olcum.md`). Ölçümden sonra `tests/CorpusV3` olarak depoya alındı, artık geliştirme kümesi; CI v3 eşiği `--min-f1 0.869`. Sınırlamalar: K-18 ve üretici kaydının eksikliği. Bundan sonraki hold-out kartları özetinde üreten model/araç/oturum ve yalıtım bilgisini kaydeder.
 
 ## 4. Ekip, araçlar ve akış
 - **K-20** Roller. Beyin: Yunus ve proje sohbetindeki Claude (kapsam, protokol, görev tanımları, rapor). Uygulayıcılar: Claude Code (ana geliştirici: tarayıcı, kurallar, envanter/CBOM, LLM katmanı, doğrulayıcı; Gemini'yi yönetir ve işini birleştirir) ve Gemini (Antigravity CLI `agy`: hold-out üretimi, mekanik işler, yan işler). Mekanik ve iyi tanımlı işler Gemini'ye; tasarım, protokol, değerlendirme ve rapor Claude'da.
 - **K-21** `data/`, `results/`, dış depolar ve gizli bilgiler (`.env`, API anahtarları) git'e girmez. Her deney/çalıştırma bir config dosyasından çalışır (kodda sabit sayı yok) ve `results/<yyyyMMdd-HHmmss>_<ad>/` altına çıktıları, `metrics.csv`'yi, config kopyasını, donanım ve git commit bilgisini yazar.
-- **K-22** CI (`.github/workflows/tests.yml`, her push ve PR'da, Ubuntu): Python yardımcı testleri (`tools/python_tests`, pytest), corpus kilidi (`python tools/corpus_lock.py --check`), v2 yapı denetimi (`tests/CorpusV2Build/validate_corpus.py`), `dotnet build`, `dotnet test`, Evaluate v1 `--fail-on-mismatch` (tam isabet) ve Evaluate v2 `--min-f1 0.872`. Skor bilerek yükselirse eşik burada ve workflow'da birlikte güncellenir. Kilit yalnızca yeni bir corpus depoya eklenince `--write` ile yenilenir.
+- **K-22** CI (`.github/workflows/tests.yml`, her push ve PR'da, Ubuntu): Python yardımcı testleri (`tools/python_tests`, pytest), corpus kilidi (`python tools/corpus_lock.py --check`), v2 yapı denetimi (`tests/CorpusV2Build/validate_corpus.py`), `dotnet build`, `dotnet test`, Evaluate v1 `--fail-on-mismatch` (tam isabet), Evaluate v2 `--min-f1 0.872` ve v3 `--min-f1 0.869`; ayrıca üç corpus derleme projesi ve v2/v3 yapı denetimleri. Skor bilerek yükselirse eşik burada ve workflow'da birlikte güncellenir. Kilit yalnızca yeni bir corpus depoya eklenince `--write` ile yenilenir.
 - **K-23** Dallar ve klasörler:
 
   | Klasör (Masaüstü) | Dal | Kim |
@@ -56,7 +57,7 @@ Raporun güvenilirliği bu bölüme bağlıdır. İhlal edilirse ölçüm çöpe
   | `CryptoScan/` | `master` | Bitmiş ve testleri geçen hâl. Kod yazılmaz; yalnızca `dev`'den `--no-ff` birleştirme. |
   | `CryptoScan-claude/` (worktree) | `dev` | Claude Code'un çalışma dalı. |
   | `CryptoScan-gemini/` (worktree) | `gemini/<T-id>-<ad>` | Gemini. `git merge dev` ile güncellenir. |
-  | `CorpusV3/` vb. (git dışı) | — | Yalnızca izole hold-out üretimi (K-14). |
+  | `CorpusV4/` vb. (git dışı) | — | Yalnızca izole hold-out üretimi (K-14). |
 
   Ana dal adı `master` olarak kaldı (devirdeki "main" ile aynı rol): GitHub varsayılan dalı, eski commit ve belge bağlantıları bozulmasın diye yeniden adlandırılmadı. Gemini dalını Claude Code inceler (diff + `dotnet test` + Evaluate) ve `dev`'e `--no-ff` ile birleştirir; Gemini push yapmaz. `dev` → `master` birleştirmesi bir kilometre taşı ya da görev bitince, CI yeşilken Claude Code tarafından yapılır. Bu düzen T-001'deki PR akışının yerini aldı (06.12.2026).
 - **K-24** Görev kartları `T-XXX` numarasıyla sürer. Gemini kartları, özetleri ve günlükleri depo dışında `Desktop/gorevler/bitirme/` altındadır (`T-XXX_<konu>.md`, `T-XXX_ozet.md`, `T-XXX_agy.log`). İzlenebilirlik için Gemini dalı birleştirilirken kart ve özet `tasks/` altına kopyalanır; hold-out kartları bunun dışındadır (K-14). Claude Code'un kendi işleri commit mesajlarında ve görev sonu özetinde izlenir.
@@ -76,7 +77,7 @@ Raporun güvenilirliği bu bölüme bağlıdır. İhlal edilirse ölçüm çöpe
 | M3 | Envanter + CycloneDX 1.6 CBOM | ✅ 23.11.2026 (`docs/M3-cbom.md`) |
 | T-001/T-003 | İki ajanlı düzen | ✅ 30.11.2026 |
 | T-004 | Çalışma düzeni devri (dev, kararlar.md, CI, agy) | ✅ 06.12.2026 |
-| v3 | Gemini'nin ürettiği hold-out | `Desktop/CorpusV3/` dolu; durumu ve ölçüm zamanı A-2 |
+| v3 | Hold-out kör ölçüm | ✅ F1 0.870 (`docs/v3-olcum.md`) |
 | M4 | LLM katmanı: (a) CRY004/CRY003 adaylarını "güvenlik amaçlı mı?" diye sınıflandırma (hibrit), (b) düzeltme önerisi; 2209-A hipotezleri (H1–H3) burada sınanır | tasarım, A-1 |
 | M5 | Doğrulayıcı; "N hatanın %X'i düzeltildi" tablosu | — |
 | GD | Gerçek dünya örneklemi (GitHub'dan C# projeleri) | — |
@@ -84,7 +85,7 @@ Raporun güvenilirliği bu bölüme bağlıdır. İhlal edilirse ölçüm çöpe
 
 ## 6. Açık kararlar
 - **A-1** M4 LLM katmanı: model/sağlayıcı, prompt tasarımı, değerlendirme ölçütleri ve bütçe (2209-A sonucu bekleniyor). Beyin.
-- **A-2** v3 hold-out: `Desktop/CorpusV3/` tamamlandı mı, ölçüm (tek seferlik) ne zaman. Beyin.
+- ~~**A-2**~~ v3 ölçüm zamanı: kapandı (K-31; Yunus zamanlamayı Claude Code'a bıraktı).
 - **A-3** GD örneklem ölçütleri (kaç proje, seçim kuralı, bulguların elle doğrulanma biçimi). Claude Code öneri hazırlar, beyin onaylar.
 - **A-4** Reponun public yapılma zamanı. Yunus.
 
@@ -95,3 +96,4 @@ Raporun güvenilirliği bu bölüme bağlıdır. İhlal edilirse ölçüm çöpe
 | 23.11.2026 | K-15, K-17: v2 tek seferlik kör ölçüm (F1 0.817); sonrasında v2 geliştirme kümesi. K-10: envanter ayrı geçiş, CycloneDX 1.6 (M3). |
 | 30.11.2026 | K-11–K-14: kör test disiplini AGENTS.md'ye yazıldı; hold-out şartnamesi depodan çıkarıldı. K-18: v3 sınırlama notu (T-001, T-003). |
 | 06.12.2026 | YMH463 çalışma düzeni devri (T-004): kararlar tek kaynakta toplandı (K-01–K-30); `dev` dalı ve worktree düzeni (K-23), Gemini = `agy` ve kartlar `gorevler/bitirme/` (K-24, K-25), CI ve corpus kilidi (K-22), sonuç/config düzeni (K-21). |
+| 06.12.2026 | K-31: v3 tek seferlik kör ölçüm, F1 0.870; v3 depoya alındı, CI'ya v3 kapısı eklendi. A-2 kapandı. |

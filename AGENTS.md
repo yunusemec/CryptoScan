@@ -6,7 +6,7 @@ C# kodunu Roslyn ile tarayıp hatalı kripto kullanımını bulan, CBOM çıkara
 1. `tests/Corpus*/` altındaki dosyalara ve `// EXPECT:` etiketlerine dokunma. CI `tests/corpus.lock` ile denetler.
 2. Kural/kod geliştirirken corpus `.cs` dosyalarını ve corpus notlarını okuma. Kuralları inline birim testleriyle geliştir; corpus yalnızca iş bitince `tools/Evaluate` ile.
 3. Dosya adına, satır numarasına, namespace'e bakan corpus'a özel kod yazma.
-4. Ölçülmemiş hold-out'u (`Desktop/CorpusV3/`, `tests/CorpusV3/`) açma, içeriğine ima etme.
+4. Ölçülmemiş hold-out'u (git dışı izole klasör ya da depoya yeni eklenmiş `tests/CorpusVN/`) açma, içeriğine ima etme.
 5. Bu proje hakkında kalıcı hafızaya (ör. `save_memory`) bilgi kaydetme; hold-out üretim oturumlarının kör kalması buna bağlı.
 
 ## Nerede çalışırsın (K-23)
