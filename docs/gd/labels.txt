@@ -1,0 +1,314 @@
+G001|TP|PBKDF2 parola özetinde SHA1 (eski algoritma, parola saklama)
+G002|TP|Paket bütünlüğü MD5 ile doğrulanıyor (tedarik zinciri açısından anlamlı)
+G003|TP|Parola SHA1 ile özetleniyor (karşı servis protokolü dayatıyor)
+G004|TP|MD5 önbellek dosya adı üretiyor; desen doğru, amaç güvenlik dışı
+G005|TP|MD5'ten GUID üretimi; desen doğru, amaç güvenlik dışı
+G006|TP|Parola SHA1 ile özetleniyor (SchedulesDirect protokolü zorunlu kılıyor)
+G007|TP|Testte MD5'ten GUID; desen doğru, amaç güvenlik dışı
+G008|TP|Genel amaçlı SHA1 yardımcı metodu
+G009|TP|SHA1 ile kategori kimliği; desen doğru, amaç güvenlik dışı
+G010|FP|Cookie adında geçersiz karakter dizisi; adında "Key" geçiyor, kriptografik anahtar değil
+G011|TP|Genel amaçlı SHA1 yardımcı metodu
+G012|TP|Genel amaçlı MD5 yardımcı metodu
+G013|TP|JWT imzası için RSA-2048 anahtarı üretiliyor
+G014|TP|Gravatar için MD5 (protokol gereği, amaç güvenlik dışı)
+G015|TP|Testte RSA anahtarı
+G016|TP|Testte MD5 artımlı özet
+G017|TP|Testte MD5 artımlı özet
+G018|TP|Testte öz imzalı sertifika için RSA
+G019|TP|Testte öz imzalı sertifika için RSA
+G020|TP|Testte IdP imza anahtarı RSA
+G021|TP|Testte öz imzalı sertifika için RSA
+G022|TP|Testte RSA ile anahtar sarma (EncryptedXml)
+G023|TP|Testte IdP sertifikası için RSA
+G024|TP|Testte RSA ile anahtar sarma (EncryptedXml)
+G025|TP|Testte öz imzalı sertifika için RSA
+G026|TP|Testte SP sertifikası için RSA
+G027|TP|Lisans imzası RSA ile doğrulanıyor
+G028|TP|Lisans RSA özel anahtarıyla imzalanıyor
+G029|TP|Lisans imzası RSA ile doğrulanıyor
+G030|TP|Lisans RSA özel anahtarıyla imzalanıyor
+G031|TP|Lisans JWT'si RSA anahtarıyla imzalanıyor
+G032|FP|Webhook URL sorgu parametresi (API anahtarı); kriptografik anahtar malzemesi değil
+G033|TP|Testte gömülü Stripe webhook imza sırrı (HMAC anahtarı)
+G034|TP|Testte WebAuthn için ECDsa P-256
+G035|FP|OAuth state nonce'u (CSRF değeri); şifreleme anahtarı ya da IV değil
+G036|TP|Testte öz imzalı sertifika için RSA
+G037|TP|Testte PFX parolası koda gömülü
+G038|TP|Testte lisans imza sertifikası için RSA
+G039|TP|Testte PEM'den RSA anahtarı yükleniyor
+G040|TP|Testte veri koruma sertifikası için RSA
+G041|TP|Testte PFX parolası koda gömülü
+G042|TP|Testte veri koruma sertifikası için RSA
+G043|TP|Testte PFX parolası koda gömülü
+G044|TP|Testte veri koruma sertifikası için RSA
+G045|TP|Testte PFX parolası koda gömülü
+G046|TP|Testte veri koruma sertifikası için RSA
+G047|TP|Testte PFX parolası koda gömülü
+G048|TP|Testte veri koruma sertifikası için RSA
+G049|TP|Testte PFX parolası koda gömülü
+G050|TP|Testte veri koruma sertifikası için RSA
+G051|TP|Testte PFX parolası koda gömülü
+G052|TP|Testte veri koruma sertifikası için RSA
+G053|TP|Testte PFX parolası koda gömülü
+G054|TP|Seeder SSH anahtarı için RSA-2048 üretiyor
+G055|TP|Seeder ECDsa P-256 anahtarı üretiyor
+G056|TP|Seeder lisans JWT'sini RSA ile imzalıyor
+G057|TP|Seeder RSA özel anahtarını kullanıyor
+G058|FP|Zamanlama eşitlemesi için bilinçli sahte parola; anahtar malzemesi değil
+G059|TP|Sandbox'ta ECDsa imza anahtarı (PEM'i koda gömülü)
+G060|TP|ECDsa imza anahtarı yükleniyor
+G061|TP|Geçici TLS istemci sertifikası için RSA-4096
+G062|TP|Geliştirme şifreleme sertifikası için RSA-4096
+G063|TP|RSA-OAEP şifreleme anahtarı
+G064|TP|Geliştirme imza sertifikası için RSA-4096
+G065|TP|ECDsa P-256 imza anahtarı
+G066|TP|ECDsa P-384 imza anahtarı
+G067|TP|ECDsa P-521 imza anahtarı
+G068|TP|RSA-PSS imza anahtarı
+G069|TP|İstemci sırrı türetmede SHA1 (eski sürüm için geriye uyumluluk)
+G070|TP|Geliştirme şifreleme sertifikası için RSA-4096
+G071|TP|RSA-OAEP şifreleme anahtarı
+G072|TP|Geliştirme imza sertifikası için RSA-4096
+G073|TP|ECDsa P-256 imza anahtarı
+G074|TP|ECDsa P-384 imza anahtarı
+G075|TP|ECDsa P-521 imza anahtarı
+G076|TP|RSA-PSS imza anahtarı
+G077|TP|Testte PFX parolası koda gömülü ("password")
+G078|TP|Testte PFX parolası koda gömülü ("password")
+G079|TP|Testte sertifika için RSA-2048
+G080|TP|Testte istemci sırrı türetmede SHA1 seçiliyor
+G081|TP|Testte istemci sırrı türetmede MD5 seçiliyor
+G082|TP|Testte ECDsa anahtarı parametrelerden oluşturuluyor
+G083|TP|Testte PFX parolası koda gömülü ("password")
+G084|TP|Testte PFX parolası koda gömülü ("password")
+G085|TP|Testte sertifika için RSA-2048
+G086|TP|Testte PFX parolası koda gömülü ("password")
+G087|TP|Testte PFX parolası koda gömülü ("password")
+G088|TP|Testte sertifika için RSA-2048
+G089|TP|Örnek uygulamada RSA imza anahtarı
+G090|TP|Örnek uygulamada ECDsa imza anahtarı
+G091|TP|Örnek uygulamada federasyon imzası için RSA
+G092|TP|Örnek uygulamada federasyon imzası için RSA
+G093|FP|Koda gömülü olan açık anahtar (did:key); gizli anahtar malzemesi değil
+G094|TP|DID imza anahtarı RSA-2048
+G095|TP|FastFed imza anahtarı RSA
+G096|TP|Öz imzalı sertifika için RSA
+G097|TP|Federasyon RP imzası için RSA
+G098|TP|Federasyon TA imzası için RSA
+G099|TP|DPoP kanıtı için RSA anahtarı
+G100|TP|DPoP kanıtı için RSA anahtarı
+G101|TP|DPoP kanıtı için ECDsa anahtarı
+G102|TP|WebAuthn sahte doğrulayıcıda ECDsa özel anahtarı
+G103|TP|İstemci sırrı SHA1 ile özetlenebiliyor (seçenek olarak)
+G104|TP|İstemci sırrı MD5 ile özetlenebiliyor (seçenek olarak)
+G105|TP|U2F istemcisinde RSA anahtarı
+G106|TP|U2F istemcisinde ECDsa anahtarı
+G107|TP|COSE RS1 için SHA1 (protokol desteği)
+G108|TP|COSE algoritması 4 için SHA1 (protokol desteği)
+G109|TP|U2F tasdik sertifikası için ECDsa P-256
+G110|TP|Öz imzalı istemci sertifikası için ECDsa
+G111|TP|JWK için RSA-2048
+G112|TP|İstemci şifreleme anahtarı RSA
+G113|TP|İstemci imza anahtarı RSA
+G114|TP|İstemci imza anahtarı ECDsa
+G115|TP|Öz imzalı sertifika için RSA
+G116|TP|Sertifika otoritesi için RSA-2048
+G117|TP|İstemci sertifikası için RSA-2048
+G118|TP|PEM'den RSA anahtarı içe aktarılıyor
+G119|TP|PEM'den ECDsa anahtarı içe aktarılıyor
+G120|TP|HOTP için HMACSHA1 (RFC 4226 zorunlu kılıyor)
+G121|TP|DPoP anahtarı ECDsa P-256
+G122|TP|Mobil OTP için HMACSHA1 (RFC 4226 zorunlu kılıyor)
+G123|TP|Mobil cüzdanda ECDsa özel anahtarı
+G124|TP|Şablon projede RSA imza anahtarı
+G125|TP|Testte RSA imza/şifreleme anahtarı
+G126|TP|Testte RSA imza/şifreleme anahtarı
+G127|TP|Testte RSA imza/şifreleme anahtarı
+G128|TP|Testte ECDsa anahtarı
+G129|TP|Testte anahtar baytları System.Random ile üretiliyor (güvenlik amaçlı)
+G130|TP|Testte RSA imza/şifreleme anahtarı
+G131|TP|Testte RSA imza/şifreleme anahtarı
+G132|TP|Testte RSA imza/şifreleme anahtarı
+G133|TP|Testte RSA imza/şifreleme anahtarı
+G134|TP|Testte RSA imza/şifreleme anahtarı
+G135|TP|Testte RSA imza/şifreleme anahtarı
+G136|TP|Testte RSA imza/şifreleme anahtarı
+G137|TP|Testte RSA imza/şifreleme anahtarı
+G138|TP|Testte RSA imza/şifreleme anahtarı
+G139|TP|Testte RSA imza/şifreleme anahtarı
+G140|TP|Testte RSA imza/şifreleme anahtarı
+G141|TP|Testte RSA imza/şifreleme anahtarı
+G142|TP|Testte RSA imza/şifreleme anahtarı
+G143|TP|Testte RSA imza/şifreleme anahtarı
+G144|TP|Testte RSA imza/şifreleme anahtarı
+G145|TP|Testte RSA imza/şifreleme anahtarı
+G146|TP|Testte RSA imza/şifreleme anahtarı
+G147|TP|Testte RSA imza/şifreleme anahtarı
+G148|TP|Testte RSA imza/şifreleme anahtarı
+G149|TP|Testte RSA imza/şifreleme anahtarı
+G150|TP|Testte ECDsa anahtarı
+G151|TP|Testte RSA imza/şifreleme anahtarı
+G152|TP|Testte ECDsa anahtarı
+G153|TP|Testte HOTP sırrı koda gömülü (RFC test vektörü)
+G154|TP|Testte TOTP sırrı koda gömülü (RFC test vektörü)
+G155|TP|Testte RSA imza/şifreleme anahtarı
+G156|TP|Testte ECDsa anahtarı
+G157|TP|Testte anahtar baytları System.Random ile üretiliyor (güvenlik amaçlı)
+G158|TP|Testte RSA imza/şifreleme anahtarı
+G159|TP|Testte ECDsa anahtarı
+G160|TP|Testte ECDsa anahtarı
+G161|TP|Dosya özeti aracında MD5 seçeneği (kullanıcı seçimi)
+G162|TP|Dosya özeti aracında SHA1 seçeneği (kullanıcı seçimi)
+G163|TP|Backblaze B2 yüklemesinde SHA1 (servis protokolü gereği)
+G164|TP|MediaFire imzasında parolayla birlikte SHA1 (servis protokolü)
+G165|TP|MediaFire istek imzasında MD5 (servis protokolü)
+G166|TP|AES-CBC için sıfır IV (MEGA protokolü)
+G167|TP|Koda gömülü eski parola anahtarı sabiti (MEGA protokolü)
+G168|BELIRSIZ|ECB, eski MEGA parola anahtarı türetmesinde tek blok ilkel olarak kullanılıyor; veri ECB ile şifrelenmiyor
+G169|BELIRSIZ|ECB, parola anahtarı türetme döngüsünde tek blok ilkel olarak kullanılıyor; veri ECB ile şifrelenmiyor
+G170|TP|AES-CBC için sıfır IV (MEGA öznitelik şifrelemesi)
+G171|TP|Anahtar malzemesi AES-ECB ile şifreleniyor/çözülüyor
+G172|FP|Base64 dolgu satırı; Rfc2898DeriveBytes ile ilgili gömülü değer yok (yanlış konum)
+G173|FP|Base64 dolgu satırı; Rfc2898DeriveBytes ile ilgili gömülü değer yok (yanlış konum)
+G174|FP|ECB, CTR anahtar akışı ve CBC-MAC için blok ilkeli olarak kuruluyor; güvenli yapı
+G175|FP|EncryptEcb sayaç bloğunu şifreliyor (CTR yapısı); veri ECB ile şifrelenmiyor
+G176|FP|EncryptEcb CBC-MAC zincirinde blok ilkeli; veri ECB ile şifrelenmiyor
+G177|FP|EncryptEcb MAC son adımında blok ilkeli; veri ECB ile şifrelenmiyor
+G178|FP|OAuth parametre adı sabiti ("oauth_consumer_key"); anahtar değeri değil
+G179|FP|OAuth parametre adı sabiti ("oauth_nonce"); anahtar değeri değil
+G180|FP|OAuth parametre adı sabiti ("oauth_token_secret"); anahtar değeri değil
+G181|TP|OAuth 1.0 imzasında HMACSHA1 (protokol gereği)
+G182|TP|OAuth RSA imzası için RSACryptoServiceProvider
+G183|TP|Aynı RSA imzasının biçimlendiricisi (G182 ile aynı kullanım için ikinci bulgu)
+G184|TP|RSA imzasında MD5 özet algoritması seçiliyor
+G185|TP|İmza için SHA1 özeti
+G186|TP|Gravatar için MD5 (amaç güvenlik dışı)
+G187|TP|İçerik özeti MD5 (amaç güvenlik dışı)
+G188|TP|Avatar rengi için MD5 (amaç güvenlik dışı)
+G189|TP|RSA ile şifre çözme (PKCS#1 v1.5)
+G190|TP|RSA imzası
+G191|TP|RSA imzasında SHA1
+G192|TP|RSA imza doğrulaması
+G193|TP|RSA imza doğrulamasında SHA1
+G194|TP|Genel amaçlı SHA1 özeti
+G195|TP|Genel amaçlı SHA1 özeti
+G196|TP|Oyuncu profili anahtarı RSA
+G197|TP|Oyuncu kimlik doğrulama anahtar çifti RSA üretiliyor
+G198|TP|Sunucu kurulum jetonu zamanla tohumlanan System.Random'dan (güvenlik amaçlı)
+G199|TP|CA'nın ECDsa özel anahtarı kullanılıyor
+G200|TP|Sertifika için ECDsa anahtarı üretiliyor
+G201|TP|CA'nın RSA özel anahtarı kullanılıyor
+G202|TP|Sertifika için RSA-2048 üretiliyor
+G203|TP|Öz imzalı sertifika için RSA-2048
+G204|TP|DNSSEC imzası ECDsa
+G205|TP|DNSSEC RSA anahtarı üretiliyor
+G206|TP|DNSSEC ECDsa P-256 anahtarı
+G207|TP|DNSSEC ECDsa P-384 anahtarı
+G208|TP|DNSSEC RSA anahtarı PEM'den yükleniyor
+G209|TP|DNSSEC ECDsa anahtarı PEM'den yükleniyor
+G210|TP|DNSSEC ECDsa anahtarı PEM'den yükleniyor
+G211|TP|DNSSEC imzası RSA
+G212|TP|Web servisi için öz imzalı sertifika RSA-2048
+G213|TP|Örnek uygulamada TLS sertifikası için RSA
+G214|TP|Testte TLS sertifikası için RSA-2048
+G215|TP|Testte TLS sertifikası için RSA
+G216|TP|Testte TLS sertifikası için RSA
+G217|TP|Testte dosya özeti MD5
+G218|TP|Testte veritabanı parolası koda gömülü
+G219|TP|Mutex adı için SHA1 (amaç güvenlik dışı)
+G220|TP|Veritabanı dosyası CryptoStream ile AES-ECB'de şifreleniyor
+G221|TP|Parola doğrulaması için SHA1 özeti (eski dosya biçimi)
+G222|TP|PostgreSQL md5 kimlik doğrulaması (protokol gereği)
+G223|TP|PostgreSQL md5 kimlik doğrulaması (protokol gereği)
+G224|TP|Testte sertifika için ECDsa
+G225|TP|Get-FileHash'te SHA1 seçeneği (kullanıcı seçimi)
+G226|TP|Get-FileHash'te MD5 seçeneği (kullanıcı seçimi)
+G227|FP|Sözlük anahtarı adı ("ImplicitRemoting"); kriptografik anahtar değil
+G228|FP|Sözlük anahtarı adı ("Hash"); kriptografik anahtar değil
+G229|FP|Sözlük anahtarı adı ("CommandsToSkip"); kriptografik anahtar değil
+G230|TP|CAPI blob'undan RSA açık anahtarı
+G231|TP|AES için sıfır IV ("iv should be 0" yorumu)
+G232|TP|Oturum anahtar değişimi için RSA-2048
+G233|TP|Derleme özeti için SHA1 seçeneği
+G234|FP|Kaynak dosyası adı ("AutoUpdateSignKeys.txt"); anahtar değeri değil
+G235|FP|Dosya adı ("oem-update-key.txt"); anahtar değeri değil
+G236|TP|Güncelleme imza anahtarları RSA
+G237|TP|Güncelleme imza anahtarı XML'den RSA'ya yükleniyor
+G238|TP|Güncelleme paketi kontrolünde MD5 (SHA-256'nın yanında)
+G239|FP|Protokol anahtar adı ("internxt"); kriptografik anahtar değil
+G240|TP|Uygulama şifreleme sırrı koda gömülü (servisin kamuya açık sabiti)
+G241|TP|CryptoJS uyumlu anahtar türetmede MD5 (EVP_BytesToKey)
+G242|TP|Parola özetinde PBKDF2-SHA1 (servis protokolü)
+G243|TP|BIP39 tohumunda sabit tuz "mnemonic" (standart gereği)
+G244|FP|EncryptEcb sayaç bloğunu şifreliyor (CTR anahtar akışı); veri ECB ile şifrelenmiyor
+G245|TP|TOTP için HMACSHA1 (RFC 6238 gereği)
+G246|TP|SSH anahtarı için RSA
+G247|TP|SSH anahtarı için DSA
+G248|FP|Eklenti anahtar adı ("ssh-keygen"); kriptografik anahtar değil
+G249|TP|CA sertifikası için ECDsa P-256
+G250|TP|ECDsa özel anahtarı yeniden içe aktarılıyor
+G251|TP|Sunucu sertifikası için ECDsa P-256
+G252|TP|CA'nın ECDsa açık anahtarı okunuyor
+G253|TP|ECDsa özel anahtarı yeniden içe aktarılıyor
+G254|TP|Sertifikanın ECDsa açık anahtarı okunuyor
+G255|TP|SKI hesabında SHA1 (RFC 5280 yöntemi, amaç güvenlik dışı)
+G256|TP|Saklanan ECDsa özel anahtarı yükleniyor
+G257|TP|Sertifikadan ECDsa özel anahtarı alınıyor
+G258|TP|ECDsa özel anahtarı yeniden içe aktarılıyor
+G259|FP|PFX parolası RandomNumberGenerator ile üretiliyor; gömülü ya da tahmin edilebilir değil
+G260|TP|İstemci mesaj imzası için RSA-2048
+G261|TP|Sunucu açık anahtarı RSA
+G262|FP|Ayar adı sabiti ("server-passphrase"); değer değil
+G263|FP|Ayar adı sabiti ("server-passphrase-salt"); değer değil
+G264|FP|Ayar adı sabiti ("server-ca-certificate-key"); değer değil
+G265|FP|Ayar adı sabiti ("server-ca-certificate-password"); değer değil
+G266|FP|Ayar adı sabiti ("autogenerated-passphrase"); değer değil
+G267|FP|Ayar adı sabiti ("remote-control-storage-api-key"); değer değil
+G268|FP|Ayar adı sabiti ("client-license-key"); değer değil
+G269|TP|Veritabanı şifreleme anahtarı için koda gömülü varsayılan parola
+G270|TP|RC4 anahtarı parolanın SHA1 özetinden türetiliyor
+G271|TP|Özet fabrikasında MD5 seçeneği
+G272|TP|Özet fabrikasında SHA1 seçeneği
+G273|TP|MD5 yardımcı metodu
+G274|TP|MD5 yardımcı metodu
+G275|FP|Komut satırı seçenek adı ("webservice-password"); değer değil
+G276|TP|Testte SHA1 özeti
+G277|TP|Testte GPG anahtar parolası koda gömülü
+G278|TP|Testte yedek parolası koda gömülü
+G279|BELIRSIZ|Testte günlük sızıntısını denetleyen işaret metni; anahtar olarak kullanılıp kullanılmadığı bu bağlamdan anlaşılmıyor
+G280|TP|Testte servis hesabı anahtarı için RSA-2048
+G281|TP|Testte TOTP sırrı koda gömülü (test vektörü)
+G282|TP|Testte TOTP sırrı koda gömülü (test vektörü)
+G283|TP|Testte tuz ve şifreli değer test vektörü olarak gömülü
+G284|TP|Testte içerik MD5'i (servis protokolü)
+G285|TP|Testte istemci anahtarı RSA-2048
+G286|TP|Testte portal anahtarı RSA-2048
+G287|TP|Testte RSA anahtarı
+G288|TP|Testte ECDsa anahtarı
+G289|TP|Testte S3 ETag için MD5 (protokol gereği)
+G290|TP|Testte S3 ETag için MD5 (protokol gereği)
+G291|TP|Testte Content-MD5 (protokol gereği)
+G292|TP|Testte sertifika için RSA-2048
+G293|TP|Testte sertifika için RSA-2048
+G294|FP|Testte sözlük anahtarı adı; kriptografik anahtar değil
+G295|FP|Testte sözlük anahtarı adı; kriptografik anahtar değil
+G296|FP|Testte sözlük anahtarı adı; kriptografik anahtar değil
+G297|TP|Testte sertifika için ECDsa P-256
+G298|TP|Testte sertifika için ECDsa P-256
+G299|TP|Testte kök CA için RSA-2048
+G300|TP|Testte ara CA için RSA-2048
+G301|TP|Testte yaprak sertifika için RSA-2048
+G302|TP|Testte manifest imza anahtarı RSA-2048
+G303|TP|Testte güvenilmeyen anahtar RSA-2048
+G304|TP|Testte PFX parolası koda gömülü
+G305|TP|Testte sertifika için RSA-2048
+G306|TP|Manifest doğrulaması için RSA açık anahtarı
+G307|TP|Canlı testte sertifika için RSA-2048
+G308|TP|Canlı testte RSA özel anahtarı PEM olarak yazılıyor
+G309|TP|Sürüm imza anahtarı RSA
+G310|TP|Sürüm aracında MD5 seçeneği
+G311|TP|Sürüm imza anahtarı RSA-2048 üretiliyor
+G312|FP|Exception.Data anahtar adı; kriptografik anahtar değil
+G313|TP|SHA1 yardımcı metodu
+G314|TP|Sertifika için ECDsa P-256

@@ -68,6 +68,8 @@ Raporun güvenilirliği bu bölüme bağlıdır. İhlal edilirse ölçüm çöpe
 - **K-29** Python yardımcı betikleri `tools/` altında, testleri `tools/python_tests/` altında (pytest) durur ve CI'da koşar.
 - **K-30** Literatür taraması proje sohbetindeki Claude'da (Consensus Remote Control oturumunda yok); thread künye bilgisini (cilt/sayı/sayfa) web aramasıyla doğrular.
 
+- **K-32** GD (gerçek dünya) protokolü: 20 depo (`configs/gd.toml`, sabit commit); seçim kuralı birincil dil C#, public, fork/arşiv değil, son 3 yılda push, ≥200 yıldız, <500 MB, kodda `System.Security.Cryptography`, kripto kütüphaneleri ve eğitim depoları hariç. Her bulgu elle **TP / FP / BELIRSIZ** olarak ve tek satırlık gerekçeyle işaretlenir (`docs/gd/labels.txt`). TP: kural deseni o konumda var (güvenlik dışı amaç ya da protokol zorunluluğu gerekçede belirtilir). Yalnızca kesinlik raporlanır; BELIRSIZ kesinlik dışında tutulur, en kötü durumda FP sayılır. `test/`, `samples/`, `sandbox/` vb. klasörlerdeki bulgular ayrı bağlamda sayılır. Tek işaretleyici sınırlılığı için sabit tohumla (20261206) %10'luk rastgele örneklem ayrılır ve Yunus bunu kararları görmeden işaretler (`docs/gd/kontrol_ornegi_kor.csv`). İşaretleme verisi `docs/gd/` altında git'e girer (çalıştırma çıktısı değil, elle üretilmiş veri). Sonuç 06.12.2026: kesinlik 0.887 (en kötü 0.879), CRY003 0.508 (`docs/gd-olcum.md`).
+
 ## 5. Kilometre taşları
 | # | İş | Durum |
 |---|---|---|
@@ -80,13 +82,13 @@ Raporun güvenilirliği bu bölüme bağlıdır. İhlal edilirse ölçüm çöpe
 | v3 | Hold-out kör ölçüm | ✅ F1 0.870 (`docs/v3-olcum.md`) |
 | M4 | LLM katmanı: (a) CRY004/CRY003 adaylarını "güvenlik amaçlı mı?" diye sınıflandırma (hibrit), (b) düzeltme önerisi; 2209-A hipotezleri (H1–H3) burada sınanır | tasarım, A-1 |
 | M5 | Doğrulayıcı; "N hatanın %X'i düzeltildi" tablosu | — |
-| GD | Gerçek dünya örneklemi (GitHub'dan C# projeleri) | düzenek hazır (T-005, `tools/gd_collect.py`); protokol A-3 |
+| GD | Gerçek dünya örneklemi (GitHub'dan C# projeleri) | ✅ 20 depo, 314 bulgu, kesinlik 0.887 (`docs/gd-olcum.md`); ikinci göz kontrolü Yunus'ta |
 | Demo | README, GitHub Action, public repo | A-4 |
 
 ## 6. Açık kararlar
 - **A-1** M4 LLM katmanı: model/sağlayıcı, prompt tasarımı, değerlendirme ölçütleri ve bütçe (2209-A sonucu bekleniyor). Beyin.
 - ~~**A-2**~~ v3 ölçüm zamanı: kapandı (K-31; Yunus zamanlamayı Claude Code'a bıraktı).
-- **A-3** GD örneklem protokolü. Öneri (T-005): 20 depo (`configs/gd.toml`, sabit commit); seçim kuralı birincil dil C#, public, fork/arşiv değil, son 3 yılda push, ≥200 yıldız, <500 MB, kodda `System.Security.Cryptography`, kripto kütüphaneleri ve eğitim depoları hariç, 7 alandan karışım. Bulgular `findings_review.csv`'de elle TP/FP olarak işaretlenir; etiket olmadığı için yalnızca kesinlik raporlanır. `test/`, `samples/`, `sandbox/` altındaki bulgular üretim kodundan ayrı sayılır (deneme koşusunda openiddict'in 30 bulgusunun 12'si bu klasörlerdendi). Beyin onaylayana kadar liste değişebilir.
+- ~~**A-3**~~ GD protokolü: kapandı (K-32; koordinatör onayı, 06.12.2026).
 - **A-4** Reponun public yapılma zamanı. Yunus.
 
 ## 7. Karar geçmişi
@@ -98,3 +100,4 @@ Raporun güvenilirliği bu bölüme bağlıdır. İhlal edilirse ölçüm çöpe
 | 06.12.2026 | YMH463 çalışma düzeni devri (T-004): kararlar tek kaynakta toplandı (K-01–K-30); `dev` dalı ve worktree düzeni (K-23), Gemini = `agy` ve kartlar `gorevler/bitirme/` (K-24, K-25), CI ve corpus kilidi (K-22), sonuç/config düzeni (K-21). |
 | 06.12.2026 | K-31: v3 tek seferlik kör ölçüm, F1 0.870; v3 depoya alındı, CI'ya v3 kapısı eklendi. A-2 kapandı. |
 | 06.12.2026 | T-005 (Gemini): GD toplama düzeneği ve 20 aday birleştirildi; A-3 protokol önerisi yazıldı. |
+| 06.12.2026 | K-32: GD protokolü onaylandı (A-3 kapandı); 314 bulgu işaretlendi, kesinlik 0.887; %10 kör kontrol örneklemi ayrıldı. |
