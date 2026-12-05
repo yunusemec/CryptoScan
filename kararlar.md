@@ -80,13 +80,13 @@ Raporun güvenilirliği bu bölüme bağlıdır. İhlal edilirse ölçüm çöpe
 | v3 | Hold-out kör ölçüm | ✅ F1 0.870 (`docs/v3-olcum.md`) |
 | M4 | LLM katmanı: (a) CRY004/CRY003 adaylarını "güvenlik amaçlı mı?" diye sınıflandırma (hibrit), (b) düzeltme önerisi; 2209-A hipotezleri (H1–H3) burada sınanır | tasarım, A-1 |
 | M5 | Doğrulayıcı; "N hatanın %X'i düzeltildi" tablosu | — |
-| GD | Gerçek dünya örneklemi (GitHub'dan C# projeleri) | — |
+| GD | Gerçek dünya örneklemi (GitHub'dan C# projeleri) | düzenek hazır (T-005, `tools/gd_collect.py`); protokol A-3 |
 | Demo | README, GitHub Action, public repo | A-4 |
 
 ## 6. Açık kararlar
 - **A-1** M4 LLM katmanı: model/sağlayıcı, prompt tasarımı, değerlendirme ölçütleri ve bütçe (2209-A sonucu bekleniyor). Beyin.
 - ~~**A-2**~~ v3 ölçüm zamanı: kapandı (K-31; Yunus zamanlamayı Claude Code'a bıraktı).
-- **A-3** GD örneklem ölçütleri (kaç proje, seçim kuralı, bulguların elle doğrulanma biçimi). Claude Code öneri hazırlar, beyin onaylar.
+- **A-3** GD örneklem protokolü. Öneri (T-005): 20 depo (`configs/gd.toml`, sabit commit); seçim kuralı birincil dil C#, public, fork/arşiv değil, son 3 yılda push, ≥200 yıldız, <500 MB, kodda `System.Security.Cryptography`, kripto kütüphaneleri ve eğitim depoları hariç, 7 alandan karışım. Bulgular `findings_review.csv`'de elle TP/FP olarak işaretlenir; etiket olmadığı için yalnızca kesinlik raporlanır. `test/`, `samples/`, `sandbox/` altındaki bulgular üretim kodundan ayrı sayılır (deneme koşusunda openiddict'in 30 bulgusunun 12'si bu klasörlerdendi). Beyin onaylayana kadar liste değişebilir.
 - **A-4** Reponun public yapılma zamanı. Yunus.
 
 ## 7. Karar geçmişi
@@ -97,3 +97,4 @@ Raporun güvenilirliği bu bölüme bağlıdır. İhlal edilirse ölçüm çöpe
 | 30.11.2026 | K-11–K-14: kör test disiplini AGENTS.md'ye yazıldı; hold-out şartnamesi depodan çıkarıldı. K-18: v3 sınırlama notu (T-001, T-003). |
 | 06.12.2026 | YMH463 çalışma düzeni devri (T-004): kararlar tek kaynakta toplandı (K-01–K-30); `dev` dalı ve worktree düzeni (K-23), Gemini = `agy` ve kartlar `gorevler/bitirme/` (K-24, K-25), CI ve corpus kilidi (K-22), sonuç/config düzeni (K-21). |
 | 06.12.2026 | K-31: v3 tek seferlik kör ölçüm, F1 0.870; v3 depoya alındı, CI'ya v3 kapısı eklendi. A-2 kapandı. |
+| 06.12.2026 | T-005 (Gemini): GD toplama düzeneği ve 20 aday birleştirildi; A-3 protokol önerisi yazıldı. |
