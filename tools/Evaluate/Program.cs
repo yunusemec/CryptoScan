@@ -19,6 +19,7 @@ var corpusPath = (string?)null;
 var jsonPath = (string?)null;
 var showDetails = true;
 var failOnMismatch = false;
+double? minF1 = null;
 var ruleFilter = new List<string>();
 
 for (var index = 0; index < args.Length; index++)
@@ -42,6 +43,11 @@ for (var index = 0; index < args.Length; index++)
 
         case "--fail-on-mismatch":
             failOnMismatch = true;
+            break;
+
+        // CI gerileme kapısı: toplam F1 bu eşiğin altına düşerse 1 ile çık.
+        case "--min-f1":
+            minF1 = double.Parse(Next(args, ref index, argument), CultureInfo.InvariantCulture);
             break;
 
         case "--help" or "-h":
@@ -101,6 +107,12 @@ if (jsonPath is not null)
 {
     WriteJson(jsonPath, corpusPath, report);
     Console.WriteLine($"JSON yazildi: {jsonPath}");
+}
+
+if (minF1 is double threshold && (report.Total.F1 ?? 0) < threshold)
+{
+    Console.Error.WriteLine($"hata: toplam F1 {report.Total.F1 ?? 0:0.000} < esik {threshold:0.000}");
+    return 1;
 }
 
 return failOnMismatch && report.Total.FalsePositives + report.Total.FalseNegatives > 0 ? 1 : 0;
@@ -285,6 +297,7 @@ static void PrintUsage()
     Console.WriteLine("      --json <dosya>       sonucu JSON olarak da yaz");
     Console.WriteLine("      --no-details         FP/FN listesini yazdirma");
     Console.WriteLine("      --fail-on-mismatch   FP veya FN varsa 1 ile cik");
+    Console.WriteLine("      --min-f1 <esik>      toplam F1 esigin altindaysa 1 ile cik");
     Console.WriteLine();
     Console.WriteLine("Corpus yolu verilmezse CryptoScan.sln yukari dogru aranir ve tests/Corpus kullanilir.");
     Console.WriteLine($"Uygulanmis kurallar: {string.Join(", ", RuleCatalog.ImplementedRuleIds)}");

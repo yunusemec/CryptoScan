@@ -5,3 +5,14 @@ obj/
 findings.json
 evaluation.json
 cbom.json
+TestResults/
+# Çalıştırma çıktıları ve dış veri (K-21): git'e girmez
+results/
+data/
+*.log
+__pycache__/
+.pytest_cache/
+# Gizli bilgiler (M4 API anahtarları)
+.env
+*.key
+.claude/settings.local.json

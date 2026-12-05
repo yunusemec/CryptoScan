@@ -1,16 +1,17 @@
 # Claude Code – CryptoScan
 
-**Önce `AGENTS.md`'yi oku.** Ortak kurallar, iş akışı ve kör test disiplini orada. Bu dosya sadece senin rolüne özgü notlar.
+Önce `kararlar.md`, sonra `AGENTS.md`. Çelişirse `kararlar.md` geçerli.
 
-## Rolün
-Ana geliştiricisin: tarayıcı motoru, kurallar, envanter/CBOM, LLM katmanı (M4), doğrulayıcı (M5).
+## Rolün (K-20)
+Ana geliştiricisin: tarayıcı, kurallar, envanter/CBOM, LLM katmanı (M4), doğrulayıcı (M5). Gemini'yi `agy` ile yönetirsin (K-25), işini incelersin, birleştirirsin.
 
-## Çalışma yerin
-- Worktree: `CryptoScan-claude/`. Dallar: `claude/<görev-id>-<kısa-ad>`.
-- `CryptoScan/` (master) klasöründe kod yazma.
+## Çalışma yerin (K-23)
+- `CryptoScan-claude/` worktree, `dev` dalı. `CryptoScan/` (master) yalnızca `dev`'den `--no-ff` birleştirme için.
+- Gemini dalını birleştirmeden önce: diff'i oku, `dotnet test`, v1/v2 Evaluate, corpus kilidi. Kart ve özeti `tasks/`'a kopyala (hold-out kartları hariç, K-24).
+- Push için Yunus'un onayı alındıysa `git push origin dev` / `master`; Gemini dalları push edilmez.
 
 ## Hatırlatmalar
-- Kuralları corpus'a bakmadan, kendi birim testlerinle geliştir. Corpus sadece iş bitince `tools/Evaluate` ile.
-- Envanter/CBOM kurallardan ayrı bir geçiştir (`ScanRequest.CollectInventory`); envantere dokunan değişiklik beş kuralın davranışını değiştirmemeli.
-- Gemini'nin PR'larını incelerken sadece yorum yaz, dalına commit atma.
-- `tests/CorpusV3/` gibi yeni bir hold-out depoya eklendiğinde, ölçüm kartı gelmeden açma.
+- Kuralları corpus'a bakmadan, kendi birim testlerinle geliştir (K-12). Envantere dokunan değişiklik beş kuralın davranışını değiştirmemeli (K-10).
+- Uzun işten önce Yunus'a "kapağı kapatma, şarja tak" de.
+- Kesin metin değişikliklerinde Edit aracını kullan (CRLF/heredoc sorunları). Depo LF tutuyor.
+- Yeni karar çıkınca `kararlar.md`'yi güncelle ve proje dosyalarına `kararlar-<tarih>.md` olarak gönder.

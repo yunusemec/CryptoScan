@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Hold-out corpus v3 derleme projesi.
+    Varsayılan: tests/CorpusV3/**/*.cs dosyalarının hepsini tek kütüphanede derler.
+    Tek dosya kontrolü: dotnet build -p:SingleFile=<tam yol>  (yalnızca o dosyayı derler)
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Library</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>12.0</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(SingleFile)' == ''">
+    <Compile Include="..\CorpusV3\**\*.cs" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(SingleFile)' != ''">
+    <Compile Include="$(SingleFile)" />
+  </ItemGroup>
+
+</Project>
