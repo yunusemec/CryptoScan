@@ -36,14 +36,19 @@ public static class FixSuggester
     /// <summary>Düzeltme önerisi üretilen kurallar. CRY005 (kuantum sonrası geçiş) .NET 8'de API karşılığı olmadığı için yalnızca envanter/öneri metniyle kalır.</summary>
     public static readonly IReadOnlySet<string> FixableRules = new HashSet<string>(StringComparer.Ordinal) { "CRY001", "CRY002", "CRY003", "CRY004" };
 
-    public const string Version = "f6";
+    public const string Version = "f8";
 
     // İstem geçmişi (v1 ilk 5 hedefte denendi):
     // f1/f2 kod tek bir JSON dizesinde: 9 sn/öneri ama kaçış karakterlerinde bozuk kod ("SHA25  .Create()").
     // f3 serbest metin + ```csharp bloğu: biçim kısıtı olmayınca qwen3 düşünmeye kaçtı, 5/5 jeton sınırında kesildi.
     // f4 JSON şeması korunur, kod satır dizisi (satır sonu kaçışı yok), kod gerekçeden önce: 7 sn ama 3/6 yanıtta yalnızca imza satırı.
     // f5 f4 + somut biçim örneği: 3/12; çoğu hata son "}" satırının eksikliği, bazı jetonlar bozuk ("A.ES").
-    // f6 f5 + sondaki eksik kapanış parantezini tamamlama (CloseUnbalanced); istem aynı.
+    // f6 f5 + sondaki eksik kapanış parantezini tamamlama (CloseUnbalanced); istem aynı. qwen3:4b 5/12, qwen2.5-coder:3b 7/12;
+    //    qwen3 yapılandırılmış çıktıda jeton bozuyor ("byte: data"), coder bozmuyor: düzeltmede coder kullanılır.
+    // f7 f6 + CRY002/CRY003 yönergesinde .NET 8 API'leri, çözmede IV'nin girdiden okunması, alan için tek ifade.
+    //    v1 tam koşu: coder 19/31, qwen3 17/31; CRY002'de dört hata LINQ Concat (dosyada using System.Linq yok).
+    // f8 f7 + dizi birleştirmede LINQ yerine Buffer.BlockCopy, const -> static readonly izni. DONDURULDU.
+    //    İstem yalnızca v1 üzerinde ayarlandı; v2–v4 ayar için kullanılmadı (K-37).
     private const string System =
         "You are a careful C# security engineer. You fix only the reported problems and keep everything else as it is. "
         + "Answer with a single JSON object and nothing else.";
@@ -202,11 +207,16 @@ public static class FixSuggester
     {
         "CRY001" => "Replace the broken algorithm: MD5/SHA1 hashing -> SHA256 (or SHA512); HMACMD5/HMACSHA1 -> HMACSHA256; "
                     + "DES/TripleDES/RC2 encryption -> Aes (DES.Create() becomes Aes.Create(); AesGcm is not a SymmetricAlgorithm and has no Create()); HashAlgorithmName.SHA1/MD5 -> HashAlgorithmName.SHA256. Adjust buffer sizes if a fixed output length was assumed.",
-        "CRY002" => "Do not use ECB. Use Aes with CipherMode.CBC and a fresh random IV from System.Security.Cryptography.RandomNumberGenerator "
-                    + "(prepend the IV to the ciphertext and read it back when decrypting), or use System.Security.Cryptography.AesGcm with a random nonce.",
+        "CRY002" => "Do not use ECB. Encrypting: use CipherMode.CBC with a fresh random IV (RandomNumberGenerator.GetBytes(16)) and return "
+                    + "the IV followed by the ciphertext. Decrypting: do not invent a new IV; read the IV from the first 16 bytes of the input "
+                    + "(or from an iv parameter if there is one) and decrypt the rest. .NET 8 one-shot APIs: aes.EncryptCbc(plaintext, iv, PaddingMode.PKCS7) "
+                    + "and aes.DecryptCbc(ciphertext, iv, PaddingMode.PKCS7). There is no Aes.Encrypt or Aes.Decrypt method, and RandomNumberGenerator "
+                    + "is abstract (use its static methods).",
         "CRY003" => "Do not embed key material in source code. Read the secret at run time (for example System.Environment.GetEnvironmentVariable "
                     + "with a clear exception when it is missing), or take it as a parameter. A buffer that is never filled must be filled with "
-                    + "System.Security.Cryptography.RandomNumberGenerator.Fill(...) before use.",
+                    + "System.Security.Cryptography.RandomNumberGenerator.Fill(...) before use. A field must stay a field with a single initializer "
+                    + "expression, for example Convert.FromBase64String(Environment.GetEnvironmentVariable(\"NAME\") "
+                    + "?? throw new InvalidOperationException(\"NAME is not set\")).",
         "CRY004" => "Replace System.Random for this value with System.Security.Cryptography.RandomNumberGenerator: GetInt32(min, max) for numbers, "
                     + "GetBytes/Fill for bytes, GetItems/GetString (in .NET 8) for picking characters. Keep non-security uses of Random unchanged.",
         _ => string.Empty,
@@ -233,9 +243,12 @@ public static class FixSuggester
 
         Rewrite the whole member so that every reported problem is fixed. Rules:
         - Return the complete member, not a fragment and not the whole class.
-        - Keep the member's name, parameters, return type, modifiers and attributes.
+        - Keep the member's name, parameters, return type, modifiers and attributes
+          (exception: a const that must be read at run time becomes static readonly).
         - Keep all other behaviour unchanged. Do not add new members, classes or using directives;
           write fully qualified names such as System.Security.Cryptography.RandomNumberGenerator.
+        - Extension methods such as Concat or ToArray need a using directive the file may not have;
+          to join arrays, allocate the result and use Buffer.BlockCopy or Array.Copy.
         - The code must compile on .NET 8 with only the base class library.
 
         Member:
