@@ -27,11 +27,12 @@ jobs:
       - name: Corpus kilidi (corpus dosyaları değişmemiş olmalı)
         run: python tools/corpus_lock.py --check
 
-      - name: Corpus v2, v3 ve v4 yapı denetimi
+      - name: Corpus v2-v5 yapı denetimi
         run: |
           python tests/CorpusV2Build/validate_corpus.py
           python tests/CorpusV3Build/validate_corpus.py
           python tests/CorpusV4Build/validate_corpus.py
+          python tests/CorpusV5Build/validate_corpus.py
 
       - name: Corpus derleme denetimi (semantik çözümleme geçerli olsun)
         run: |
@@ -39,6 +40,7 @@ jobs:
           dotnet build tests/CorpusV2Build -c Release
           dotnet build tests/CorpusV3Build -c Release
           dotnet build tests/CorpusV4Build -c Release
+          dotnet build tests/CorpusV5Build -c Release
 
       - name: Derleme
         run: dotnet build CryptoScan.sln -c Release
@@ -59,6 +61,9 @@ jobs:
       # v4 etiketleri kodda degil manifestte (K-35).
       - name: Evaluate v4 (gerileme kapısı, kör ölçüm 0.863)
         run: dotnet run --project tools/Evaluate -c Release --no-build -- tests/CorpusV4 --labels tests/CorpusV4/labels.csv --no-details --min-f1 0.893 --json TestResults/eval_v4.json
+
+      - name: Evaluate v5 (gerileme kapısı, kör ölçüm 0.879)
+        run: dotnet run --project tools/Evaluate -c Release --no-build -- tests/CorpusV5 --labels tests/CorpusV5/labels.csv --no-details --min-f1 0.878 --json TestResults/eval_v5.json
 
       - uses: actions/upload-artifact@v4
         if: always()

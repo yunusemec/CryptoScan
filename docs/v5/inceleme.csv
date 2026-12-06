@@ -1,0 +1,12 @@
+no,file,rule,line,status,karar,gerekce
+1,CRY001/ArchiveCipherFactory.cs,CRY001,21,Fixed,DOGRU,"DES ve RC2 -> Aes; anahtar ve IV cagirandan geliyor, uzunluklarinin AES'e uymasi cagiranlarda gozden gecirilmeli"
+2,CRY001/ChallengeAuthHandler.cs,CRY001,29,Fixed,DOGRU,"MD5 -> SHA256"
+3,CRY001/DigestPipeline.cs,CRY001,39,Fixed,DOGRU,"HMACMD5 -> HMACSHA256, SHA1.Create -> SHA256.Create"
+4,CRY001/FileChecksumService.cs,CRY001,13,Fixed,DOGRU,"MD5 -> SHA256 (ETag uzar, zararsiz)"
+5,CRY001/PasswordHasherProfile.cs,CRY001,23,Fixed,DOGRU,"Compact katmani SHA1 -> SHA256 (bu katmandaki eski dogrulayicilar yeniden turetilmeli)"
+6,CRY001/RecordBlockProcessor.cs,CRY001,33,Fixed,DOGRU,"TripleDES -> Aes; anahtar ve IV temel siniftaki cagirandan geliyor"
+7,CRY003/OrderSigner.cs,CRY003,9,Fixed,DOGRU,"const sir -> static readonly + ortam degiskeni, yoksa acik hata"
+8,Realistic/CheckoutPaymentService.cs,CRY003,36,Fixed,DOGRU,"const anahtar -> static readonly + ortam degiskeni, yoksa acik hata"
+9,Realistic/CheckoutPaymentService.cs,CRY001,81,Fixed,DOGRU,"HMACSHA1 -> HMACSHA256 (ortak imza bicimi degisir, karsi tarafin da guncellenmesi gerekir)"
+10,Realistic/CloudBackupArchiver.cs,CRY001,93,Fixed,YANLIS,"TripleDES -> Aes ama IV ayni uyede hala 8 bayt uretiliyor; AES 16 baytlik IV ister, cipher.IV atamasi calisma aninda hata verir"
+11,CRY003/StreamCipherAdapter.cs,CRY003,13,IvMisuse,DOGRU_RED,"sifir IV yerine rastgele IV uretiliyor ama donus degerine yazilmiyor: sifreli veri cozulemez; M5 reddi dogru"
