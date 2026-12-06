@@ -69,6 +69,7 @@ Raporun güvenilirliği bu bölüme bağlıdır. İhlal edilirse ölçüm çöpe
 - **K-30** Literatür taraması proje sohbetindeki Claude'da (Consensus Remote Control oturumunda yok); thread künye bilgisini (cilt/sayı/sayfa) web aramasıyla doğrular.
 
 - **K-32** GD (gerçek dünya) protokolü: 20 depo (`configs/gd.toml`, sabit commit); seçim kuralı birincil dil C#, public, fork/arşiv değil, son 3 yılda push, ≥200 yıldız, <500 MB, kodda `System.Security.Cryptography`, kripto kütüphaneleri ve eğitim depoları hariç. Her bulgu elle **TP / FP / BELIRSIZ** olarak ve tek satırlık gerekçeyle işaretlenir (`docs/gd/labels.txt`). TP: kural deseni o konumda var (güvenlik dışı amaç ya da protokol zorunluluğu gerekçede belirtilir). Yalnızca kesinlik raporlanır; BELIRSIZ kesinlik dışında tutulur, en kötü durumda FP sayılır. `test/`, `samples/`, `sandbox/` vb. klasörlerdeki bulgular ayrı bağlamda sayılır. Tek işaretleyici sınırlılığı için sabit tohumla (20261206) %10'luk rastgele örneklem ayrılır ve Yunus bunu kararları görmeden işaretler (`docs/gd/kontrol_ornegi_kor.csv`). İşaretleme verisi `docs/gd/` altında git'e girer (çalıştırma çıktısı değil, elle üretilmiş veri). Sonuç 06.12.2026: kesinlik 0.887 (en kötü 0.879), CRY003 0.508 (`docs/gd-olcum.md`).
+- **K-33** M4 LLM katmanı (A-1 kapandı, 06.12.2026): **sıfır bütçe**, ücretli API yok. Ana yol yerel model: Ollama + `qwen3:4b` (düşünme kipi kapalı), karşılaştırma `qwen2.5-coder:3b`; GTX 1650 Ti 4 GB. LLM yalnızca iki adaya uygulanır: (a) kuralın bildirmediği `System.Random` üretici çağrıları → "güvenlik amaçlı mı?" (evet ise CRY004 eklenir), (b) CRY003'ün bildirim yolu bulguları → "gerçekten sır mı?" (değilse düşürülür). `unclear`/çözülemeyen yanıt kural sonucunu değiştirmez. Prompt'a yorumlar ayıklanmış kod parçası gider, dosya yolu gitmez. Sıcaklık 0, sabit tohum, yanıt önbelleği; ayar `configs/llm-*.json`, prompt sürümü kodda (`LlmPrompts.Version`) ve ayar dosyasıyla eşleşmek zorunda. Değerlendirme: v1/v2'de geliştirme, v3 dondurulmuş ayarla tek ölçüm, GD'de elle işaretli bulgularla kesinlik. Sonuç (prompt p2, qwen3:4b): v3 F1 0.870 → **0.905** (CRY004 0.462 → 0.889, CRY003 0.706 → 0.533), GD toplam kesinlik 0.887 → **0.946**, CRY003 0.508 → 0.909 (`docs/m4-olcum.md`). Ücretsiz bulut katmanı (ör. Gemini) isteğe bağlı karşılaştırma için kalır; o katmanın verisi sağlayıcının ürün geliştirmesinde kullanıldığından (ai.google.dev/pricing, 06.12.2026) yalnızca yayımlanmış corpus örnekleri gönderilebilir, gerçek proje kodu ve GD kodu gönderilmez. Corpus karar kayıtları bundan sonra kod parçasız incelenir (K-12; p2 revizyonunda v1'den 2 parça okundu, raporda yazılı).
 
 ## 5. Kilometre taşları
 | # | İş | Durum |
@@ -80,13 +81,13 @@ Raporun güvenilirliği bu bölüme bağlıdır. İhlal edilirse ölçüm çöpe
 | T-001/T-003 | İki ajanlı düzen | ✅ 30.11.2026 |
 | T-004 | Çalışma düzeni devri (dev, kararlar.md, CI, agy) | ✅ 06.12.2026 |
 | v3 | Hold-out kör ölçüm | ✅ F1 0.870 (`docs/v3-olcum.md`) |
-| M4 | LLM katmanı: (a) CRY004/CRY003 adaylarını "güvenlik amaçlı mı?" diye sınıflandırma (hibrit), (b) düzeltme önerisi; 2209-A hipotezleri (H1–H3) burada sınanır | tasarım, A-1 |
+| M4 | LLM katmanı: (a) CRY004/CRY003 adaylarını "güvenlik amaçlı mı?" diye sınıflandırma (hibrit), (b) düzeltme önerisi; 2209-A hipotezleri (H1–H3) burada sınanır | (a) ✅ hibrit katman, v3 F1 0.905, GD kesinlik 0.946 (`docs/m4-olcum.md`); (b) düzeltme önerisi sırada |
 | M5 | Doğrulayıcı; "N hatanın %X'i düzeltildi" tablosu | — |
 | GD | Gerçek dünya örneklemi (GitHub'dan C# projeleri) | ✅ 20 depo, 314 bulgu, kesinlik 0.887 (`docs/gd-olcum.md`); ikinci göz kontrolü Yunus'ta |
 | Demo | README, GitHub Action, public repo | A-4 |
 
 ## 6. Açık kararlar
-- **A-1** M4 LLM katmanı: model/sağlayıcı, prompt tasarımı, değerlendirme ölçütleri ve bütçe (2209-A sonucu bekleniyor). Beyin.
+- ~~**A-1**~~ M4 LLM katmanı: kapandı (K-33; sıfır bütçe, yerel model, koordinatör onayı 06.12.2026).
 - ~~**A-2**~~ v3 ölçüm zamanı: kapandı (K-31; Yunus zamanlamayı Claude Code'a bıraktı).
 - ~~**A-3**~~ GD protokolü: kapandı (K-32; koordinatör onayı, 06.12.2026).
 - **A-4** Reponun public yapılma zamanı. Yunus.
@@ -101,3 +102,4 @@ Raporun güvenilirliği bu bölüme bağlıdır. İhlal edilirse ölçüm çöpe
 | 06.12.2026 | K-31: v3 tek seferlik kör ölçüm, F1 0.870; v3 depoya alındı, CI'ya v3 kapısı eklendi. A-2 kapandı. |
 | 06.12.2026 | T-005 (Gemini): GD toplama düzeneği ve 20 aday birleştirildi; A-3 protokol önerisi yazıldı. |
 | 06.12.2026 | K-32: GD protokolü onaylandı (A-3 kapandı); 314 bulgu işaretlendi, kesinlik 0.887; %10 kör kontrol örneklemi ayrıldı. |
+| 06.12.2026 | K-33: M4 yerel LLM katmanı (A-1 kapandı): qwen3:4b, CRY004 adayları + CRY003 doğrulaması; v3 0.870 → 0.905, GD kesinlik 0.887 → 0.946. |
