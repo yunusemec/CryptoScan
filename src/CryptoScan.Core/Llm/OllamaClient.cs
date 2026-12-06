@@ -65,9 +65,29 @@ public sealed class OllamaClient : ILlmClient, IDisposable
             }
             catch (HttpRequestException) when (attempt < RetryDelays.Length)
             {
-                // 4 GB GPU'da model çalıştırıcısı ara sıra düşüyor; Ollama onu yeniden başlatır.
+                // 4 GB GPU'da model çalıştırıcısı ara sıra kilitleniyor ve Ollama onu kendiliğinden
+                // yeniden başlatmıyor. Modeli bellekten boşaltmak çalıştırıcıyı sıfırlıyor.
+                await UnloadAsync(cancellationToken);
                 await Task.Delay(RetryDelays[attempt], cancellationToken);
             }
+        }
+    }
+
+    /// <summary>Modeli bellekten boşaltır (keep_alive 0). Hata verirse yok sayılır.</summary>
+    private async Task UnloadAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(60));
+            using var response = await _http.PostAsJsonAsync(
+                "api/generate",
+                new JsonObject { ["model"] = _options.Model, ["keep_alive"] = 0 },
+                timeout.Token);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException)
+        {
+            // Boşaltma başarısızsa bekleme ve yeniden deneme yine de yapılır.
         }
     }
 
