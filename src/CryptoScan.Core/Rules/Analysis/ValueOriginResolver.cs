@@ -691,6 +691,18 @@ public sealed class ValueOriginResolver
                 continue;
             }
 
+            // Çerçeve metodunun yazılabilir Span<T>/Memory<T> parametresi bir çıktı hedefidir
+            // (SHA256.HashData(src, dst), HMACSHA256.HashData(key, src, dst)): girdiler
+            // ReadOnlySpan olarak tanımlanır. Metodun adı tüketici listesinde olsa da (HashData)
+            // hedef tampon doldurulmuş olur (T-007, açık 2). Ad değil parametre tipi esas (K-06).
+            if (ArgumentBinding.Parameter(method, argument) is { } outputParameter
+                && CryptoTypeTable.IsFrameworkSymbol(method)
+                && IsWritableSpan(outputParameter.Type))
+            {
+                results.Add(new ValueOrigin(invocation, ValueOriginKind.BufferWrite));
+                continue;
+            }
+
             if (ArgumentBinding.Parameter(method, argument) is not { } parameter
                 || KeyMaterial.IsCryptoKeyParameter(parameter)
                 || SourceParameterNames.Contains(parameter.Name)
@@ -740,6 +752,10 @@ public sealed class ValueOriginResolver
         => PassThroughMethodNames.Contains(method.Name)
            && CryptoTypeTable.IsFrameworkSymbol(method)
            && CryptoTypeTable.MatchFamily(method.ContainingType, _passThroughTypes) is not null;
+
+    private static bool IsWritableSpan(ITypeSymbol type)
+        => type is INamedTypeSymbol { IsGenericType: true, Name: "Span" or "Memory" } named
+           && named.ContainingNamespace?.ToDisplayString() == "System";
 
     /// <summary>Metodun gövdesi bu dosyada mı? (Değilse yazıp yazmadığı görülemez.)</summary>
     private bool HasBodyInThisTree(IMethodSymbol method)
