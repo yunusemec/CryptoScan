@@ -121,6 +121,18 @@ public class LlmLayerTests
     }
 
     [Fact]
+    public void Snippet_TruncatesVeryLongLines()
+    {
+        var data = new string('7', 5000);
+        var source = "using System;\nclass C\n{\n    static readonly Random R = new Random();\n"
+                     + $"    int M() {{ var d = \"{data}\"; return R.Next(); }}\n}}\n";
+
+        var candidate = Assert.Single(Scan(source).LlmCandidates);
+
+        Assert.All(candidate.Snippet.Split('\n'), line => Assert.True(line.Length < CandidateCollector.MaxLineLength + 20));
+    }
+
+    [Fact]
     public void RandomCallAlreadyFlagged_IsNotACandidate()
     {
         var result = Scan(FlaggedRandom);

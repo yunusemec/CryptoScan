@@ -28,6 +28,12 @@ public static class CandidateCollector
 {
     private const int MaxCallers = 3;
 
+    /// <summary>
+    /// Satır başına üst sınır. Küçültülmüş (minified) ya da gömülü veri satırları
+    /// bağlamı şişirip model çalıştırıcısını düşürüyordu (GD koşusu, litedb ve tshock).
+    /// </summary>
+    public const int MaxLineLength = 240;
+
     public static ImmutableArray<LlmCandidate> Collect(
         Compilation compilation,
         IEnumerable<SyntaxTree> trees,
@@ -280,7 +286,9 @@ public static class CandidateCollector
             builder.Append(line == targetLine ? ">> " : "   ")
                 .Append(line.ToString().PadLeft(4))
                 .Append(" | ")
-                .Append(lines[line - 1])
+                .Append(lines[line - 1].Length <= MaxLineLength
+                    ? lines[line - 1]
+                    : lines[line - 1][..MaxLineLength] + " …")
                 .Append('\n');
             previous = line;
         }
