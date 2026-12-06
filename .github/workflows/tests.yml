@@ -51,14 +51,14 @@ jobs:
         run: dotnet run --project tools/Evaluate -c Release --no-build -- tests/Corpus --no-details --fail-on-mismatch --json TestResults/eval_v1.json
 
       - name: Evaluate v2 (gerileme kapısı)
-        run: dotnet run --project tools/Evaluate -c Release --no-build -- tests/CorpusV2 --no-details --min-f1 0.872 --json TestResults/eval_v2.json
+        run: dotnet run --project tools/Evaluate -c Release --no-build -- tests/CorpusV2 --no-details --min-f1 0.895 --json TestResults/eval_v2.json
 
       - name: Evaluate v3 (gerileme kapısı, kör ölçüm 0.870)
-        run: dotnet run --project tools/Evaluate -c Release --no-build -- tests/CorpusV3 --no-details --min-f1 0.869 --json TestResults/eval_v3.json
+        run: dotnet run --project tools/Evaluate -c Release --no-build -- tests/CorpusV3 --no-details --min-f1 0.890 --json TestResults/eval_v3.json
 
       # v4 etiketleri kodda degil manifestte (K-35).
       - name: Evaluate v4 (gerileme kapısı, kör ölçüm 0.863)
-        run: dotnet run --project tools/Evaluate -c Release --no-build -- tests/CorpusV4 --labels tests/CorpusV4/labels.csv --no-details --min-f1 0.862 --json TestResults/eval_v4.json
+        run: dotnet run --project tools/Evaluate -c Release --no-build -- tests/CorpusV4 --labels tests/CorpusV4/labels.csv --no-details --min-f1 0.893 --json TestResults/eval_v4.json
 
       - uses: actions/upload-artifact@v4
         if: always()
