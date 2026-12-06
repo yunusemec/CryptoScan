@@ -25,6 +25,9 @@ public enum FixStatus
 
     /// <summary>Üyede başka bir kuraldan yeni bulgu çıktı.</summary>
     NewFinding,
+
+    /// <summary>Derleniyor ve bulgu kayboldu, ama IV veri akışı hatalı (M5, <see cref="IvFlowCheck"/>).</summary>
+    IvMisuse,
 }
 
 public sealed record FixVerification(FixStatus Status, string Detail, string NewSourceText);
@@ -112,6 +115,20 @@ public sealed class FixVerifier
         if (added is not null)
         {
             return new FixVerification(FixStatus.NewFinding, $"yeni {added.Key} bulgusu", newText);
+        }
+
+        // M5 (K-38): IV veri akışı. Öneride IV hatası varsa reddedilir. Tek istisna: hata özgün
+        // üyede de aynen vardı ve düzeltilen bulgu IV ile ilgili değil (CRY001/CRY004); o zaman
+        // hata önerinin getirdiği bir şey değildir. CRY002/CRY003 düzeltmesi IV'yi doğru bırakmalı.
+        if (IvFlowCheck.Check(member) is { } ivProblem)
+        {
+            var ivRelated = target.Findings.Any(f => f.RuleId is "CRY002" or "CRY003");
+            var preexisting = SyntaxFactory.ParseMemberDeclaration(memberText) is { } originalMember
+                && IvFlowCheck.Check(originalMember) == ivProblem;
+            if (ivRelated || !preexisting)
+            {
+                return new FixVerification(FixStatus.IvMisuse, ivProblem, newText);
+            }
         }
 
         return new FixVerification(FixStatus.Fixed, string.Empty, newText);
