@@ -49,6 +49,12 @@ public sealed class CachingLlmClient : ILlmClient
     public string KeyOf(LlmRequest request)
     {
         var material = string.Join('\u0001', ModelId, _settingsKey, request.System, request.Prompt, request.ResponseSchema);
+        if (request.MaxTokens is int maxTokens)
+        {
+            // Eski anahtarlar (sınırsız istekler) değişmesin diye yalnızca verilince eklenir.
+            material += $"\u0001max={maxTokens}";
+        }
+
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(material))).ToLowerInvariant();
     }
 

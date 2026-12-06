@@ -270,6 +270,13 @@ public class LlmLayerTests
 
         using var thinking = new OllamaClient(Options with { Model = "qwen3:4b", Think = false });
         Assert.False(thinking.BuildBody(request)["think"]!.GetValue<bool>());
+        Assert.True(body.ContainsKey("format"));
+        Assert.False(body["options"]!.AsObject().ContainsKey("num_predict"));
+
+        // Düzeltme önerisi (K-37): serbest metin, jeton sınırı var.
+        var free = plain.BuildBody(new LlmRequest("sys", "prompt", string.Empty, MaxTokens: 512));
+        Assert.False(free.ContainsKey("format"));
+        Assert.Equal(512, free["options"]!["num_predict"]!.GetValue<int>());
     }
 
     [Fact]

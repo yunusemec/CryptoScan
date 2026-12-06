@@ -34,7 +34,6 @@ public sealed class OllamaClient : ILlmClient, IDisposable
             ["messages"] = new JsonArray(
                 new JsonObject { ["role"] = "system", ["content"] = request.System },
                 new JsonObject { ["role"] = "user", ["content"] = request.Prompt }),
-            ["format"] = JsonNode.Parse(request.ResponseSchema),
             ["options"] = new JsonObject
             {
                 ["temperature"] = _options.Temperature,
@@ -43,6 +42,16 @@ public sealed class OllamaClient : ILlmClient, IDisposable
             },
             ["keep_alive"] = "30m",
         };
+
+        if (!string.IsNullOrWhiteSpace(request.ResponseSchema))
+        {
+            body["format"] = JsonNode.Parse(request.ResponseSchema);
+        }
+
+        if (request.MaxTokens is int maxTokens)
+        {
+            body["options"]!["num_predict"] = maxTokens;
+        }
 
         if (_options.Think is bool think)
         {
@@ -63,10 +72,11 @@ public sealed class OllamaClient : ILlmClient, IDisposable
             {
                 return await CompleteOnceAsync(request, cancellationToken);
             }
-            catch (HttpRequestException) when (attempt < RetryDelays.Length)
+            catch (Exception exception) when (attempt < RetryDelays.Length
+                && (exception is HttpRequestException || (exception is TaskCanceledException && !cancellationToken.IsCancellationRequested)))
             {
                 // 4 GB GPU'da model çalıştırıcısı ara sıra kilitleniyor ve Ollama onu kendiliğinden
-                // yeniden başlatmıyor. Modeli bellekten boşaltmak çalıştırıcıyı sıfırlıyor.
+                // yeniden başlatmıyor (ya da istek zaman aşımına düşüyor). Modeli bellekten boşaltmak çalıştırıcıyı sıfırlıyor.
                 await UnloadAsync(cancellationToken);
                 await Task.Delay(RetryDelays[attempt], cancellationToken);
             }

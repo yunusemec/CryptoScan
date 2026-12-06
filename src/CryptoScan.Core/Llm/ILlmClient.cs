@@ -1,7 +1,10 @@
 namespace CryptoScan.Core.Llm;
 
-/// <summary>Modele giden tek istek. <see cref="ResponseSchema"/> JSON şeması (yapılandırılmış çıktı).</summary>
-public sealed record LlmRequest(string System, string Prompt, string ResponseSchema);
+/// <summary>
+/// Modele giden tek istek. <see cref="ResponseSchema"/> JSON şeması (yapılandırılmış çıktı);
+/// boşsa serbest metin istenir (düzeltme önerisi, K-37). <see cref="MaxTokens"/> üretilecek en çok jeton.
+/// </summary>
+public sealed record LlmRequest(string System, string Prompt, string ResponseSchema, int? MaxTokens = null);
 
 /// <summary>LLM sağlayıcısı. Testlerde sahte istemci, ölçümde Ollama kullanılır.</summary>
 public interface ILlmClient

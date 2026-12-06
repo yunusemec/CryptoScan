@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using CryptoScan.Core.Llm;
+using CryptoScan.Core.Llm.Fix;
 using CryptoScan.Core.Rules;
 using CryptoScan.Core.Scanning;
 using CryptoScan.Evaluate;
@@ -26,6 +27,9 @@ var manifestPath = (string?)null;
 var llmCachePath = (string?)null;
 var llmLogPath = (string?)null;
 var ruleFilter = new List<string>();
+var fixConfigPath = (string?)null;
+var fixLogPath = (string?)null;
+int? fixLimit = null;
 
 for (var index = 0; index < args.Length; index++)
 {
@@ -73,6 +77,19 @@ for (var index = 0; index < args.Length; index++)
             llmLogPath = Next(args, ref index, argument);
             break;
 
+        // M4(b), K-37: dogru pozitif bulgular icin duzeltme onerisi + derleme/yeniden tarama dogrulamasi.
+        case "--fix":
+            fixConfigPath = Next(args, ref index, argument);
+            break;
+
+        case "--fix-log":
+            fixLogPath = Next(args, ref index, argument);
+            break;
+
+        case "--fix-limit":
+            fixLimit = int.Parse(Next(args, ref index, argument), CultureInfo.InvariantCulture);
+            break;
+
         case "--help" or "-h":
             PrintUsage();
             return 0;
@@ -114,6 +131,31 @@ if (sources.Length == 0)
 var expectations = manifestPath is null
     ? sources.Select(source => LabelParser.Parse(source.DisplayPath, source.Text)).ToArray()
     : LabelParser.ParseManifest(File.ReadAllText(manifestPath), sources.Select(source => source.DisplayPath)).ToArray();
+
+if (fixConfigPath is not null)
+{
+    var fixOptions = LlmOptions.Load(fixConfigPath);
+    using var fixOllama = new OllamaClient(fixOptions);
+    var fixClient = new CachingLlmClient(
+        fixOllama,
+        llmCachePath,
+        settingsKey: $"t={fixOptions.Temperature};s={fixOptions.Seed};c={fixOptions.NumCtx};think={fixOptions.Think};fix={FixSuggester.Version}");
+
+    Console.WriteLine($"Corpus: {corpusPath}");
+    Console.WriteLine($"Model: {fixClient.ModelId}, istem {FixSuggester.Version}");
+    var rows = await FixBench.RunAsync(sources, expectations, fixClient, fixLimit, Console.Error);
+    FixBench.PrintSummary(rows, Console.Out);
+    Console.WriteLine($"Onbellek {fixClient.Hits} isabet / {fixClient.Misses} yeni istek; ortalama "
+        + $"{rows.Where(row => row.Result is not null).Select(row => row.Seconds).DefaultIfEmpty(0).Average():F1} sn");
+
+    if (fixLogPath is not null)
+    {
+        FixBench.WriteLog(fixLogPath, rows);
+        Console.WriteLine($"Duzeltme kaydi: {fixLogPath}");
+    }
+
+    return 0;
+}
 
 var scanner = new CryptoScanner();
 var scanResult = scanner.ScanSources(sources, new ScanRequest
@@ -406,6 +448,9 @@ static void PrintUsage()
     Console.WriteLine("      --llm <ayar.json>    hibrit olcum: CRY004 adaylari + CRY003 dogrulamasi yerel LLM ile (K-33)");
     Console.WriteLine("      --llm-cache <dosya>  LLM yanit onbellegi (JSONL); ayni prompt ikinci kez sorulmaz");
     Console.WriteLine("      --llm-log <dosya>    aday basina karar kaydi (JSONL)");
+    Console.WriteLine("      --fix <ayar.json>    dogru pozitifler icin duzeltme onerisi + dogrulama (K-37); --llm-cache ile");
+    Console.WriteLine("      --fix-log <dosya>    oneri basina kayit (JSONL)");
+    Console.WriteLine("      --fix-limit <n>      en fazla n bulgu sor");
     Console.WriteLine();
     Console.WriteLine("Corpus yolu verilmezse CryptoScan.sln yukari dogru aranir ve tests/Corpus kullanilir.");
     Console.WriteLine($"Uygulanmis kurallar: {string.Join(", ", RuleCatalog.ImplementedRuleIds)}");
