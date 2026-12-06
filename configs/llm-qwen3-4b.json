@@ -10,6 +10,6 @@
   "think": false,
   "timeoutSeconds": 300,
   "cry004Candidates": true,
-  "verifyCry003": "declaration",
+  "verifyCry003": "literal",
   "snippetMaxLines": 40
 }

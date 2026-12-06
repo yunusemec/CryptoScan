@@ -35,8 +35,11 @@ public sealed record LlmOptions
     /// <summary>Kuralın bildirmediği Random çağrılarını CRY004 adayı olarak sor.</summary>
     public bool Cry004Candidates { get; init; } = true;
 
-    /// <summary>CRY003 doğrulaması: "off", "declaration" (yalnızca bildirim yolu) ya da "all".</summary>
-    public string VerifyCry003 { get; init; } = "declaration";
+    /// <summary>
+    /// CRY003 doğrulaması: "off"; "literal" (bildirim yolu, yalnızca koda gömülü sabitler, K-34);
+    /// "declaration" (bildirim yolu, tahmin edilebilir değerler dahil, M4 ilk sürüm); "all".
+    /// </summary>
+    public string VerifyCry003 { get; init; } = "literal";
 
     /// <summary>Kod parçasının en fazla satır sayısı.</summary>
     public int SnippetMaxLines { get; init; } = 40;
@@ -62,9 +65,9 @@ public sealed record LlmOptions
 
     public void Validate()
     {
-        if (VerifyCry003 is not ("off" or "declaration" or "all"))
+        if (VerifyCry003 is not ("off" or "literal" or "declaration" or "all"))
         {
-            throw new InvalidDataException($"verifyCry003 'off', 'declaration' ya da 'all' olmalı: {VerifyCry003}");
+            throw new InvalidDataException($"verifyCry003 'off', 'literal', 'declaration' ya da 'all' olmalı: {VerifyCry003}");
         }
 
         if (PromptVersion != LlmPrompts.Version)

@@ -102,7 +102,15 @@ public static class CandidateCollector
             {
                 foreach (var finding in fileFindings.Where(finding => finding.RuleId == "CRY003"))
                 {
-                    if (options.VerifyCry003 == "declaration" && !HardcodedSecretRule.IsDeclarationFinding(finding))
+                    if (options.VerifyCry003 is "declaration" or "literal"
+                        && !HardcodedSecretRule.IsDeclarationFinding(finding))
+                    {
+                        continue;
+                    }
+
+                    // K-34: tahmin edilebilir (boş/tümü sıfır) değerler "ad mı, sır mı?" sorusuna
+                    // uymuyor; model bunları sır değil sayıp doğru bulguyu düşürüyordu (v3).
+                    if (options.VerifyCry003 == "literal" && HardcodedSecretRule.IsPredictableFinding(finding))
                     {
                         continue;
                     }

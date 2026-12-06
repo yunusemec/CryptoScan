@@ -562,6 +562,10 @@ public sealed class HardcodedSecretRule : ICryptoRule
     public static bool IsDeclarationFinding(Finding finding)
         => finding.RuleId == "CRY003" && finding.Message.StartsWith('"');
 
+    /// <summary>Bulgu "tahmin edilebilir" türünde mi (boş ya da hiç doldurulmamış değer)?</summary>
+    public static bool IsPredictableFinding(Finding finding)
+        => finding.RuleId == "CRY003" && finding.Severity == SeverityOf(SecretKind.PredictableZero);
+
     private static Severity SeverityOf(SecretKind kind)
         => kind == SecretKind.PredictableZero ? Severity.High : Severity.Critical;
 

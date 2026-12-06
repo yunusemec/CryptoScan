@@ -22,6 +22,7 @@ var showDetails = true;
 var failOnMismatch = false;
 double? minF1 = null;
 var llmConfigPath = (string?)null;
+var manifestPath = (string?)null;
 var llmCachePath = (string?)null;
 var llmLogPath = (string?)null;
 var ruleFilter = new List<string>();
@@ -55,6 +56,11 @@ for (var index = 0; index < args.Length; index++)
             break;
 
         // M4 hibrit katman (K-33): kural bulgulari + yerel LLM kararlari.
+        // Etiketler kodda degil ayri manifestte (v4, K-35).
+        case "--labels":
+            manifestPath = Next(args, ref index, argument);
+            break;
+
         case "--llm":
             llmConfigPath = Next(args, ref index, argument);
             break;
@@ -105,9 +111,9 @@ if (sources.Length == 0)
     return 2;
 }
 
-var expectations = sources
-    .Select(source => LabelParser.Parse(source.DisplayPath, source.Text))
-    .ToArray();
+var expectations = manifestPath is null
+    ? sources.Select(source => LabelParser.Parse(source.DisplayPath, source.Text)).ToArray()
+    : LabelParser.ParseManifest(File.ReadAllText(manifestPath), sources.Select(source => source.DisplayPath)).ToArray();
 
 var scanner = new CryptoScanner();
 var scanResult = scanner.ScanSources(sources, new ScanRequest
@@ -396,6 +402,7 @@ static void PrintUsage()
     Console.WriteLine("      --no-details         FP/FN listesini yazdirma");
     Console.WriteLine("      --fail-on-mismatch   FP veya FN varsa 1 ile cik");
     Console.WriteLine("      --min-f1 <esik>      toplam F1 esigin altindaysa 1 ile cik");
+    Console.WriteLine("      --labels <manifest>  etiketleri kod yorumlari yerine file,rule,line manifestinden oku");
     Console.WriteLine("      --llm <ayar.json>    hibrit olcum: CRY004 adaylari + CRY003 dogrulamasi yerel LLM ile (K-33)");
     Console.WriteLine("      --llm-cache <dosya>  LLM yanit onbellegi (JSONL); ayni prompt ikinci kez sorulmaz");
     Console.WriteLine("      --llm-log <dosya>    aday basina karar kaydi (JSONL)");

@@ -160,6 +160,28 @@ public class LlmLayerTests
     }
 
     [Fact]
+    public void Cry003Verification_LiteralModeSkipsPredictableValues()
+    {
+        const string source = """
+            using System.Security.Cryptography;
+
+            public sealed class Frames
+            {
+                public const string EncryptionKey = "Zq8vL2mN4xR7tY1wB5kD9fH3";
+                private static readonly byte[] FrameIv = new byte[16];
+            }
+            """;
+
+        var literal = Scan(source);
+        var declaration = Scan(source, Options with { VerifyCry003 = "declaration" });
+
+        Assert.Equal(2, literal.Findings.Count(finding => finding.RuleId == "CRY003"));
+        var verified = Assert.Single(literal.LlmCandidates);
+        Assert.Equal(TestScan.LineOf(source, "EncryptionKey ="), verified.Line);
+        Assert.Equal(2, declaration.LlmCandidates.Length);
+    }
+
+    [Fact]
     public void Candidates_DoNotChangeRuleFindings()
     {
         var plain = new CryptoScanner().ScanSources(new[] { new SourceFile("a.cs", Secrets) });
