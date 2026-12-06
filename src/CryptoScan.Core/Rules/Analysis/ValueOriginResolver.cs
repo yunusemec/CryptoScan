@@ -726,6 +726,37 @@ public sealed class ValueOriginResolver
             // ctor'da ayrılıp hiç doldurulmayan bir IV, sadece bir yardımcıya
             // geçtiği için bildirilmez olurdu. Gövde bu dosyada değilse temkinli
             // davranılır. (Aynı ayrım alıcı konumunda da uygulanıyor.)
+            // Arayüz ya da soyut üye: gövde uygulamalarda (T-007, açık 1). Görünen uygulamalar
+            // parametreye yazıyorsa kaynakları (ör. Random.NextBytes) izlenir; uygulama
+            // görünmüyorsa ya da başka dosyadaysa tampon "bilinmeyen yerde dolduruldu" sayılır.
+            if (!CryptoTypeTable.IsFrameworkSymbol(method) && method.IsAbstract)
+            {
+                var before = results.Count;
+                var unknown = true;
+                foreach (var implementation in Implementations(method))
+                {
+                    if (parameter.Ordinal >= implementation.Parameters.Length)
+                    {
+                        continue;
+                    }
+
+                    if (!HasBodyInThisTree(implementation))
+                    {
+                        continue;
+                    }
+
+                    unknown = false;
+                    ResolveSymbolProducers(implementation.Parameters[parameter.Ordinal], sink, depth + 1, results);
+                }
+
+                if (results.Count > before || unknown)
+                {
+                    results.Add(new ValueOrigin(invocation, ValueOriginKind.BufferWrite));
+                }
+
+                continue;
+            }
+
             if (!CryptoTypeTable.IsFrameworkSymbol(method))
             {
                 var before = results.Count;
@@ -752,6 +783,40 @@ public sealed class ValueOriginResolver
         => PassThroughMethodNames.Contains(method.Name)
            && CryptoTypeTable.IsFrameworkSymbol(method)
            && CryptoTypeTable.MatchFamily(method.ContainingType, _passThroughTypes) is not null;
+
+    /// <summary>Soyut ya da arayüz metodunun kaynak koddaki uygulamaları (aynı derleme).</summary>
+    private IEnumerable<IMethodSymbol> Implementations(IMethodSymbol method)
+    {
+        var target = method.OriginalDefinition;
+        foreach (var candidate in _context.Compilation.GetSymbolsWithName(method.Name, SymbolFilter.Member, _context.CancellationToken)
+                     .OfType<IMethodSymbol>())
+        {
+            if (candidate.IsAbstract || SymbolEqualityComparer.Default.Equals(candidate, target))
+            {
+                continue;
+            }
+
+            if (target.ContainingType.TypeKind == TypeKind.Interface)
+            {
+                if (candidate.ContainingType.FindImplementationForInterfaceMember(target) is IMethodSymbol implemented
+                    && SymbolEqualityComparer.Default.Equals(implemented.OriginalDefinition, candidate.OriginalDefinition))
+                {
+                    yield return candidate;
+                }
+
+                continue;
+            }
+
+            for (var overridden = candidate.OverriddenMethod; overridden is not null; overridden = overridden.OverriddenMethod)
+            {
+                if (SymbolEqualityComparer.Default.Equals(overridden.OriginalDefinition, target))
+                {
+                    yield return candidate;
+                    break;
+                }
+            }
+        }
+    }
 
     private static bool IsWritableSpan(ITypeSymbol type)
         => type is INamedTypeSymbol { IsGenericType: true, Name: "Span" or "Memory" } named

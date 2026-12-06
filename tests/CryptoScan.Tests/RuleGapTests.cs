@@ -6,6 +6,132 @@ namespace CryptoScan.Tests;
 /// </summary>
 public class RuleGapTests
 {
+    // ---- Açık 1: arayüz/soyut üye arkasındaki doldurma ----
+
+    private static string FilledThroughInterface(string implementation) => $$"""
+        using System;
+        using System.Security.Cryptography;
+
+        namespace Sample;
+
+        public interface INonceSource
+        {
+            void Populate(byte[] destination);
+        }
+
+        {{implementation}}
+
+        public sealed class EnvelopeSealer
+        {
+            private readonly INonceSource _source;
+
+            public EnvelopeSealer(INonceSource source) => _source = source;
+
+            public byte[] Seal(byte[] key, byte[] payload)
+            {
+                var iv = new byte[16];
+                _source.Populate(iv);
+
+                using var aes = Aes.Create();
+                aes.Key = key;
+                return aes.EncryptCbc(payload, iv);
+            }
+        }
+        """;
+
+    [Fact]
+    public void BufferFilledThroughInterface_WithSecureImplementation_IsNotReported()
+    {
+        var source = FilledThroughInterface("""
+            public sealed class SystemNonceSource : INonceSource
+            {
+                public void Populate(byte[] destination) => RandomNumberGenerator.Fill(destination);
+            }
+            """);
+
+        Assert.Empty(TestScan.Run(source).Where(f => f.RuleId is "CRY003" or "CRY004"));
+    }
+
+    [Fact]
+    public void BufferFilledThroughInterface_WithoutVisibleImplementation_IsNotReported()
+    {
+        // Uygulama başka bir derlemede: tampon bilinmeyen bir yerde dolduruluyor, "tümü sıfır" denemez.
+        var source = FilledThroughInterface(string.Empty);
+
+        Assert.Empty(TestScan.RunRule("CRY003", source));
+    }
+
+    [Fact]
+    public void BufferFilledThroughInterface_WithSystemRandomImplementation_IsWeakRandomness()
+    {
+        var source = FilledThroughInterface("""
+            public sealed class FastNonceSource : INonceSource
+            {
+                private readonly Random _random = new();
+
+                public void Populate(byte[] destination) => _random.NextBytes(destination);
+            }
+            """);
+
+        var findings = TestScan.Run(source).Where(f => f.RuleId is "CRY003" or "CRY004").ToArray();
+        var finding = Assert.Single(findings);
+        Assert.Equal("CRY004", finding.RuleId);
+        Assert.Equal(TestScan.LineOf(source, "_random.NextBytes(destination)"), finding.Line);
+    }
+
+    [Fact]
+    public void BufferFilledThroughAbstractMember_WithSystemRandomOverride_IsWeakRandomness()
+    {
+        const string source = """
+            using System;
+            using System.Security.Cryptography;
+
+            namespace Sample;
+
+            public abstract class SaltSource
+            {
+                public abstract void Generate(Span<byte> destination);
+            }
+
+            public sealed class SeededSaltSource : SaltSource
+            {
+                private readonly Random _random = new(42);
+
+                public override void Generate(Span<byte> destination) => _random.NextBytes(destination);
+            }
+
+            public static class PasswordHasher
+            {
+                public static byte[] Hash(string password, SaltSource source)
+                {
+                    var salt = new byte[16];
+                    source.Generate(salt);
+                    return Rfc2898DeriveBytes.Pbkdf2(password, salt, 100_000, HashAlgorithmName.SHA256, 32);
+                }
+            }
+            """;
+
+        var findings = TestScan.Run(source).Where(f => f.RuleId is "CRY003" or "CRY004").ToArray();
+        var finding = Assert.Single(findings);
+        Assert.Equal("CRY004", finding.RuleId);
+        Assert.Equal(TestScan.LineOf(source, "_random.NextBytes(destination)"), finding.Line);
+    }
+
+    [Fact]
+    public void BufferOnlyReadThroughInterface_IsStillReported()
+    {
+        // Görünen tek uygulama tamponu yalnızca okuyor (günlükleme): IV hâlâ tümü sıfır.
+        var source = FilledThroughInterface("""
+            public sealed class AuditingNonceSource : INonceSource
+            {
+                public void Populate(byte[] destination) => Console.WriteLine(Convert.ToHexString(destination));
+            }
+            """);
+
+        var finding = TestScan.Single("CRY003", source);
+        Assert.Equal(TestScan.LineOf(source, "var iv = new byte[16];"), finding.Line);
+    }
+
     // ---- Açık 2: çıktı tamponunu dolduran BCL çağrıları ----
 
     [Theory]
