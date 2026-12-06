@@ -63,3 +63,25 @@ def test_main_writes_outputs(tmp_path):
 
     assert g.main(["--labeled", str(labeled), "--logs", str(logs), "--out", str(tmp_path / "out")]) == 0
     assert (tmp_path / "out" / "cry003_ozet.csv").read_text(encoding="utf-8").splitlines()[-1].startswith("tum_cry003_sonra,0,0,0")
+
+
+def test_cry004_labels_fill_verdicts_and_precision(tmp_path):
+    labels = tmp_path / "l.txt"
+    labels.write_text("# yorum\nb|src/Otp.cs|3|TP|OTP kodu\nb|src/Ui.cs|4|FP|renk\n", encoding="utf-8")
+    additions = [
+        {"name": "b", "file": "src/Otp.cs", "line": 3},
+        {"name": "b", "file": "src/Ui.cs", "line": 4},
+    ]
+    row = g.apply_cry004_labels(additions, g.load_cry004_labels(labels))
+    assert (row["TP"], row["FP"], row["kesinlik"]) == (1, 1, "0.500")
+    assert additions[0]["verdict"] == "TP" and additions[0]["note"] == "OTP kodu"
+
+
+def test_cry004_labels_reject_unlabeled_and_bad_verdict(tmp_path):
+    labels = tmp_path / "l.txt"
+    labels.write_text("b|src/Otp.cs|3|TP|x\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        g.apply_cry004_labels([{"name": "b", "file": "src/X.cs", "line": 9}], g.load_cry004_labels(labels))
+    labels.write_text("b|src/Otp.cs|3|MAYBE|x\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        g.load_cry004_labels(labels)

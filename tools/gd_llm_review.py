@@ -4,6 +4,8 @@
 Girdi:
   --labeled   docs/gd/labeled.csv  (elle işaretlenmiş kural bulguları, K-32)
   --logs      Evaluate --llm-log çıktılarının klasörü (<depo>_log.jsonl)
+  --cry004-labels  (isteğe bağlı) docs/gd/llm_cry004_labels.txt: LLM eklemelerinin
+              elle kararları, "depo|dosya|satır|TP/FP/BELIRSIZ|gerekçe"
 Çıktı (--out klasörü):
   cry003_dogrulama.csv   her CRY003 doğrulaması: model kararı + elle verilen karar
   cry003_ozet.csv        düşürülen/korunan bulgular TP/FP/BELIRSIZ kırılımı, kesinlik önce/sonra
@@ -43,6 +45,33 @@ def load_decisions(logs: Path) -> list[dict]:
                 record["name"] = name
                 decisions.append(record)
     return decisions
+
+
+def load_cry004_labels(path: Path) -> dict[tuple[str, str, int], tuple[str, str]]:
+    labels = {}
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        name, file, row, verdict, reason = line.split("|", 4)
+        if verdict not in VERDICTS:
+            raise ValueError(f"{path}:{number}: geçersiz karar {verdict!r}")
+        labels[(name, file, int(row))] = (verdict, reason)
+    return labels
+
+
+def apply_cry004_labels(additions: list[dict], labels: dict) -> dict[str, object]:
+    """Eklemelere elle kararı yazar; işaretlenmemiş ekleme varsa hata verir."""
+    missing = [a for a in additions if (a["name"], a["file"], int(a["line"])) not in labels]
+    if missing:
+        raise ValueError(f"{len(missing)} CRY004 eklemesi işaretlenmemiş, ilki: {missing[0]['name']} {missing[0]['file']}:{missing[0]['line']}")
+    for addition in additions:
+        addition["verdict"], addition["note"] = labels[(addition["name"], addition["file"], int(addition["line"]))]
+    counts = Counter(a["verdict"] for a in additions)
+    return {
+        "kume": "cry004_eklenen",
+        **{verdict: counts.get(verdict, 0) for verdict in VERDICTS},
+        "kesinlik": precision(counts.get("TP", 0), counts.get("FP", 0)),
+    }
 
 
 def precision(tp: int, fp: int) -> str:
@@ -122,9 +151,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--labeled", type=Path, required=True)
     parser.add_argument("--logs", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--cry004-labels", type=Path)
     args = parser.parse_args(argv)
 
     verification, summary, additions = review(load_labeled(args.labeled), load_decisions(args.logs))
+    if args.cry004_labels is not None:
+        summary.append(apply_cry004_labels(additions, load_cry004_labels(args.cry004_labels)))
     args.out.mkdir(parents=True, exist_ok=True)
     write_csv(args.out / "cry003_dogrulama.csv", verification,
               ["id", "name", "file", "line", "llm_label", "action", "verdict", "context", "llm_reason"])

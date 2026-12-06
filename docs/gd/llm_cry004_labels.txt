@@ -1,0 +1,266 @@
+# M4: LLM katmanının eklediği CRY004 bulgularının elle işaretlenmesi (K-32 kılavuzu)
+# depo|dosya|satır|TP/FP/BELIRSIZ|gerekçe
+duplicati|Duplicati/CommandLine/BackendTester/Program.cs|610|FP|arka uç test aracında rastgele dosya adı/boyutu
+duplicati|Duplicati/CommandLine/BackendTester/Program.cs|612|FP|arka uç test aracında rastgele dosya adı/boyutu
+duplicati|Duplicati/CommandLine/BackendTester/Program.cs|629|FP|arka uç test aracında rastgele dosya adı/boyutu
+duplicati|Duplicati/Library/Encryption/EncryptionBase.cs|77|FP|şifreleme ek yükünü ölçmek için rastgele dolgu verisi
+duplicati|Duplicati/Library/Main/CLIDatabaseLocator.cs|258|FP|veritabanı dosyası için rastgele ad
+duplicati|Duplicati/Library/Main/Operation/TestHandler.cs|380|FP|doğrulama için örnek seçimi
+duplicati|Duplicati/Library/Main/Utility.cs|238|TP|passphrase-salt System.Random ile üretiliyor (parola özeti tuzu); kural kaçırmış
+duplicati|Duplicati/Library/Main/Utility.cs|381|TP|passphrase-salt System.Random ile üretiliyor (aynı desen, ikinci yer)
+duplicati|Duplicati/Library/Utility/FilterExpression.cs|746|FP|önbellekten rastgele öğe çıkarma
+duplicati|Duplicati/UnitTest/BorderTests.cs|274|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/BorderTests.cs|296|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/Crc32CTests.cs|82|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/DiskImage/UnitTests/CoverageIncreasingTests.cs|260|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/DiskImage/UnitTests/CoverageIncreasingTests.cs|501|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/DiskImage/UnitTests/CoverageIncreasingTests.cs|940|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/DiskImage/UnitTests/PartitionWriteStreamTests.cs|97|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/GoogleWorkspace/GoogleWorkspaceSimulationTests.cs|215|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/GoogleWorkspace/GoogleWorkspaceSimulationTests.cs|226|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/GoogleWorkspace/GoogleWorkspaceSimulationTests.cs|229|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/GoogleWorkspace/GoogleWorkspaceSimulationTests.cs|251|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/GoogleWorkspace/GoogleWorkspaceSimulationTests.cs|293|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/GoogleWorkspace/GoogleWorkspaceSimulationTests.cs|314|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/GoogleWorkspace/GoogleWorkspaceSimulationTests.cs|419|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/GoogleWorkspace/GoogleWorkspaceSimulationTests.cs|441|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/GoogleWorkspace/GoogleWorkspaceSimulationTests.cs|474|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/GoogleWorkspace/GoogleWorkspaceSimulationTests.cs|524|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/GoogleWorkspace/GoogleWorkspaceSimulationTests.cs|542|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/GoogleWorkspace/GoogleWorkspaceSimulationTests.cs|583|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/IndexRecreationTests.cs|52|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/InternxtBackendTests.cs|484|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/Issue1410.cs|58|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/Issue4693.cs|55|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/Issue4693.cs|64|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/Issue6296.cs|56|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/Issue6296.cs|66|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/Issue6366.cs|125|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/Issue6366.cs|138|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/Issue6892.cs|103|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/IssueTests.cs|361|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/Office365SimulationTests.cs|271|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/Office365SimulationTests.cs|282|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/Office365SimulationTests.cs|349|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/Office365SimulationTests.cs|401|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/Office365SimulationTests.cs|428|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/Office365SimulationTests.cs|463|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/Par2ParityTests.cs|74|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/PostgreSQLSourceProviderTests.cs|550|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/PurgeDamagedVolumesTests.cs|65|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/PurgeFilesetTimestampTests.cs|65|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/RandomErrorBackend.cs|54|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/RandomErrorBackend.cs|60|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/RecoveryToolTests.cs|280|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/RecreateWithDamagedVolumesTests.cs|73|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/RecreateWithoutIndexFilesTests.cs|90|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/RemovedVolumeDuplicateBlockTests.cs|58|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/RepairWithMissingRemoteFiles.cs|515|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/RestoreBlockBufferTests.cs|48|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/RestoreFileFailureTests.cs|79|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/RestoreHandlerTests.cs|940|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/RestoreSparseFilesTests.cs|74|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/RestoreTestHandlerTests.cs|94|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/RestoreVolumeCacheFreeSpaceTests.cs|58|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/SharedMetadataRemoveRemoteVolumesTests.cs|262|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/TestEmptyBlockVolumeTests.cs|59|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/ToolTests.cs|598|FP|test verisi/simülasyon
+duplicati|Duplicati/UnitTest/ToolTests.cs|610|FP|test verisi/simülasyon
+impostor|src/Impostor.Plugins.Example/Handlers/PlayerEventListener.cs|43|FP|oyun mantığı (hasar, renk, konum)
+impostor|src/Impostor.Server/Net/Client.cs|101|FP|hile kaydı için destek kodu; log eşleştirme kimliği, gizli değil
+jellyfin|src/Jellyfin.Drawing.Skia/SplashscreenBuilder.cs|73|FP|görsel/oyun öğesi
+jellyfin|src/Jellyfin.LiveTv/TunerHosts/HdHomerun/HdHomerunManager.cs|85|BELIRSIZ|HDHomeRun lockkey: tuner kilidi; tahmin edilirse kilit ele geçirilebilir ama gizli değer sayılması tartışmalı
+jellyfin|tests/Jellyfin.Model.Tests/Dlna/StreamInfoTests.cs|153|FP|test verisi/simülasyon
+jellyfin|tests/Jellyfin.Model.Tests/Dlna/StreamInfoTests.cs|188|FP|test verisi/simülasyon
+jellyfin|tests/Jellyfin.Model.Tests/Dlna/StreamInfoTests.cs|67|FP|test verisi/simülasyon
+jellyfin|tests/Jellyfin.Model.Tests/Dlna/StreamInfoTests.cs|72|FP|test verisi/simülasyon
+jellyfin|tests/Jellyfin.Model.Tests/Dlna/StreamInfoTests.cs|90|FP|test verisi/simülasyon
+litedb|LiteDB.Benchmarks/Benchmarks/Queries/QueryWithVectorSimilarity.cs|39|FP|kıyaslama/stres testi verisi
+litedb|LiteDB.Benchmarks/Models/Generators/FileMetaGenerator.cs|21|FP|kıyaslama/stres testi verisi
+litedb|LiteDB.Benchmarks/Models/Generators/FileMetaGenerator.cs|22|FP|kıyaslama/stres testi verisi
+litedb|LiteDB.Benchmarks/Models/Generators/FileMetaGenerator.cs|26|FP|kıyaslama/stres testi verisi
+litedb|LiteDB.Benchmarks/Models/Generators/FileMetaGenerator.cs|28|FP|kıyaslama/stres testi verisi
+litedb|LiteDB.Benchmarks/Models/Generators/FileMetaGenerator.cs|29|FP|kıyaslama/stres testi verisi
+litedb|LiteDB.Benchmarks/Models/Generators/FileMetaGenerator.cs|44|FP|kıyaslama/stres testi verisi
+litedb|LiteDB.Benchmarks/Models/Generators/FileMetaGenerator.cs|49|FP|kıyaslama/stres testi verisi
+litedb|LiteDB.Fuzz.Legacy/Program.cs|33|FP|fuzz girdisi üretimi
+litedb|LiteDB.Fuzz.Legacy/Program.cs|36|FP|fuzz girdisi üretimi
+litedb|LiteDB.Fuzz.Legacy/Program.cs|38|FP|fuzz girdisi üretimi
+litedb|LiteDB.Fuzz.Legacy/Program.cs|47|FP|fuzz girdisi üretimi
+litedb|LiteDB.Fuzz.Legacy/Program.cs|62|FP|fuzz girdisi üretimi
+litedb|LiteDB.Fuzz/Targets/SharedProcessFuzzer.cs|163|FP|fuzz girdisi üretimi
+litedb|LiteDB.Fuzz/Targets/SharedProcessFuzzer.cs|187|FP|fuzz girdisi üretimi
+litedb|LiteDB.Fuzz/Targets/SharedProcessFuzzer.cs|188|FP|fuzz girdisi üretimi
+litedb|LiteDB.Fuzz/Targets/SharedProcessFuzzer.cs|189|FP|fuzz girdisi üretimi
+litedb|LiteDB.Fuzz/Targets/SharedProcessFuzzer.cs|210|FP|fuzz girdisi üretimi
+litedb|LiteDB.Stress/Test/InsertField.cs|222|FP|kıyaslama/stres testi verisi
+litedb|LiteDB.Stress/Test/InsertField.cs|225|FP|kıyaslama/stres testi verisi
+litedb|LiteDB.Tests/Database/Contains_Tests.cs|17|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Database/Contains_Tests.cs|36|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Database/Contains_Tests.cs|55|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Database/Contains_Tests.cs|74|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|116|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|120|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|122|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|123|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|126|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|127|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|129|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|133|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|134|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|139|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|140|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|144|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|149|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|150|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|154|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|155|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|156|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|165|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|168|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|169|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|179|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|180|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|188|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|189|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|29|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|56|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|76|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.Data.cs|77|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.cs|265|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.cs|268|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.cs|271|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.cs|272|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.cs|273|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CompactStorageDifferential_Tests.cs|274|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CoordinatorSnapshotReads_Tests.cs|315|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CoordinatorSnapshotReads_Tests.cs|316|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/CoordinatorSnapshotReads_Tests.cs|337|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/Coordinator_Tests.cs|281|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/Coordinator_Tests.cs|282|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/SharedReaderModel_Tests.cs|71|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Engine/SharedReaderModel_Tests.cs|84|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Internals/ChecksumStorageModel_Tests.cs|42|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Internals/MvccCursorModel_Tests.cs|92|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Internals/SortMerge_Tests.cs|29|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Internals/SortMerge_Tests.cs|31|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Internals/WalSlotReuse_Tests.cs|199|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Issues/Issue2129_Tests.cs|31|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Issues/Issue2129_Tests.cs|32|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Issues/Issue2456_HashContract_Tests.cs|188|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Issues/Issue2456_HashContract_Tests.cs|196|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Issues/Issue2456_HashContract_Tests.cs|202|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Issues/Issue2456_HashContract_Tests.cs|251|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Mapper/LinqCacheFuzzGenerator.cs|104|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Mapper/LinqCacheFuzzGenerator.cs|119|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Mapper/LinqCacheFuzzGenerator.cs|147|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Mapper/LinqCacheFuzzGenerator.cs|150|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Mapper/LinqCacheFuzzGenerator.cs|160|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Mapper/LinqCacheFuzzGenerator.cs|177|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Mapper/LinqCacheFuzzGenerator.cs|204|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Mapper/LinqCacheFuzzGenerator.cs|211|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Mapper/LinqCacheFuzzGenerator.cs|212|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Mapper/LinqCacheFuzzGenerator.cs|215|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Mapper/LinqCacheFuzzGenerator.cs|217|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Mapper/LinqCacheFuzzGenerator.cs|78|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Mapper/LinqCacheFuzzGenerator.cs|88|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Mapper/LinqCacheWideFuzzGenerator.cs|106|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Mapper/LinqCacheWideFuzzGenerator.cs|109|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Mapper/LinqCacheWideFuzzGenerator.cs|110|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Mapper/LinqCacheWideFuzzGenerator.cs|154|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Mapper/LinqCacheWideFuzzGenerator.cs|155|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Mapper/LinqCacheWideFuzzGenerator.cs|51|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Mapper/LinqCacheWideFuzzGenerator.cs|71|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Mapper/LinqCacheWideFuzzGenerator.cs|76|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Mapper/LinqCacheWideFuzzGenerator.cs|98|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Mapper/StableRandom.cs|47|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Mapper/StructuredExpression_Tests.cs|70|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Mapper/StructuredExpression_Tests.cs|90|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Query/BooleanRangeSemantics_Tests.cs|29|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Query/BooleanRangeSemantics_Tests.cs|30|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Query/BooleanRangeSemantics_Tests.cs|31|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Query/BooleanRangeSemantics_Tests.cs|32|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Query/ConstraintOptimization_Tests.cs|88|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Query/OrderBy_Tests.cs|332|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Query/OrderBy_Tests.cs|511|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Query/RangeUnionCollation_Tests.cs|72|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Query/RangeUnionCollation_Tests.cs|73|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Query/RangeUnionCollation_Tests.cs|74|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Query/RangeUnionCollation_Tests.cs|75|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Query/SetUnionSemantics_Tests.cs|50|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Query/SetUnionSemantics_Tests.cs|53|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Query/TopNOptimization_Tests.cs|99|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Query/VectorIndex_Tests.cs|108|FP|test verisi/fuzz üretimi
+litedb|LiteDB.Tests/Utils/Faker.cs|65|FP|test verisi/fuzz üretimi
+litedb|LiteDB/Document/Expression/Methods/Misc.cs|236|FP|sorgu dilinin RANDOM() işlevi
+litedb|LiteDB/Document/Expression/Methods/Misc.cs|247|FP|sorgu dilinin RANDOM() işlevi
+litedb|LiteDB/Document/ObjectId.cs|387|FP|ObjectId sayaç başlangıcı; gizli değil
+litedb|LiteDB/Utils/Randomizer.cs|18|FP|genel yardımcı; kullanımı skip list seviye seçimi (IndexService)
+litedb|tools/QueryConfidenceChecks/Program.cs|114|FP|sorgu doğrulama aracında test verisi
+litedb|tools/QueryConfidenceChecks/Program.cs|120|FP|sorgu doğrulama aracında test verisi
+litedb|tools/QueryConfidenceChecks/Program.cs|49|FP|sorgu doğrulama aracında test verisi
+litedb|tools/QueryConfidenceChecks/Program.cs|67|FP|sorgu doğrulama aracında test verisi
+litedb|tools/QueryConfidenceChecks/Program.cs|68|FP|sorgu doğrulama aracında test verisi
+litedb|tools/QueryConfidenceChecks/Program.cs|69|FP|sorgu doğrulama aracında test verisi
+litedb|tools/QueryConfidenceChecks/Program.cs|70|FP|sorgu doğrulama aracında test verisi
+litedb|tools/QueryConfidenceChecks/Program.cs|88|FP|sorgu doğrulama aracında test verisi
+litedb|tools/QueryConfidenceChecks/Program.cs|89|FP|sorgu doğrulama aracında test verisi
+npgsql|test/Npgsql.Tests/AutoPrepareTests.cs|385|FP|test verisi/simülasyon
+powershell|test/perf/dotnet-tools/BenchmarkDotNet.Extensions/ValuesGenerator.cs|102|FP|kıyaslama için test verisi üretimi
+powershell|test/perf/dotnet-tools/BenchmarkDotNet.Extensions/ValuesGenerator.cs|104|FP|kıyaslama için test verisi üretimi
+powershell|test/perf/dotnet-tools/BenchmarkDotNet.Extensions/ValuesGenerator.cs|106|FP|kıyaslama için test verisi üretimi
+powershell|test/perf/dotnet-tools/BenchmarkDotNet.Extensions/ValuesGenerator.cs|123|FP|kıyaslama için test verisi üretimi
+powershell|test/perf/dotnet-tools/BenchmarkDotNet.Extensions/ValuesGenerator.cs|128|FP|kıyaslama için test verisi üretimi
+powershell|test/perf/dotnet-tools/BenchmarkDotNet.Extensions/ValuesGenerator.cs|133|FP|kıyaslama için test verisi üretimi
+powershell|test/perf/dotnet-tools/BenchmarkDotNet.Extensions/ValuesGenerator.cs|135|FP|kıyaslama için test verisi üretimi
+powershell|test/perf/dotnet-tools/BenchmarkDotNet.Extensions/ValuesGenerator.cs|144|FP|kıyaslama için test verisi üretimi
+powershell|test/perf/dotnet-tools/BenchmarkDotNet.Extensions/ValuesGenerator.cs|61|FP|kıyaslama için test verisi üretimi
+powershell|test/perf/dotnet-tools/BenchmarkDotNet.Extensions/ValuesGenerator.cs|94|FP|kıyaslama için test verisi üretimi
+powershell|test/xUnit/csharp/test_RemoteHyperV.cs|383|TP|test kimlik bilgisi için parola karakterleri System.Random ile (test bağlamı)
+powershell|test/xUnit/csharp/test_RemoteHyperV.cs|386|TP|aynı test parolasının Unicode karakteri (test bağlamı)
+powershell|test/xUnit/csharp/test_RemoteHyperV.cs|388|TP|aynı test parolasının parçası (ekleme konumu)
+screentogif|ScreenToGif/Util/NotificationManager.cs|23|FP|bildirim kimliği
+screentogif|ScreenToGif/Util/NotificationManager.cs|26|FP|bildirim kimliği
+sharex|ShareX.HelpersLib/Random/RandomFast.cs|42|FP|genel yardımcı; kullanımları renk ve görüntü efektleri
+sharex|ShareX.HelpersLib/Random/RandomFast.cs|80|FP|genel yardımcı; kullanımları renk ve görüntü efektleri
+sharex|ShareX.ImageEditor/Core/ImageEffects/Drawings/ConfettiImageEffect.cs|104|FP|görüntü efekti/çizim
+sharex|ShareX.ImageEditor/Core/ImageEffects/Drawings/ConfettiImageEffect.cs|93|FP|görüntü efekti/çizim
+sharex|ShareX.ImageEditor/Core/ImageEffects/Drawings/ConfettiImageEffect.cs|97|FP|görüntü efekti/çizim
+sharex|ShareX.ImageEditor/Core/ImageEffects/Drawings/DrawParticlesEffect.cs|135|FP|görüntü efekti/çizim
+sharex|ShareX.ImageEditor/Core/ImageEffects/Drawings/FakeCursorImageEffect.cs|105|FP|görüntü efekti/çizim
+sharex|ShareX.ImageEditor/Core/ImageEffects/Drawings/FakeCursorImageEffect.cs|88|FP|görüntü efekti/çizim
+sharex|ShareX.ImageEditor/Core/ImageEffects/Drawings/SnowflakesImageEffect.cs|79|FP|görüntü efekti/çizim
+sharex|ShareX.ImageEditor/Core/ImageEffects/Drawings/SnowflakesImageEffect.cs|80|FP|görüntü efekti/çizim
+sharex|ShareX.ImageEditor/Core/ImageEffects/Filters/BlockGlitchImageEffect.cs|107|FP|görüntü efekti/çizim
+sharex|ShareX.ImageEditor/Core/ImageEffects/Filters/BlockGlitchImageEffect.cs|108|FP|görüntü efekti/çizim
+sharex|ShareX.ImageEditor/Core/ImageEffects/Filters/BlockGlitchImageEffect.cs|124|FP|görüntü efekti/çizim
+sharex|ShareX.ImageEditor/Core/ImageEffects/Filters/BlockGlitchImageEffect.cs|125|FP|görüntü efekti/çizim
+sharex|ShareX.ImageEditor/Core/ImageEffects/Filters/BlockGlitchImageEffect.cs|94|FP|görüntü efekti/çizim
+sharex|ShareX.ImageEditor/Core/ImageEffects/Filters/BlockGlitchImageEffect.cs|95|FP|görüntü efekti/çizim
+sharex|ShareX.ImageEditor/Core/ImageEffects/Filters/FilmGrainImageEffect.cs|75|FP|görüntü efekti/çizim
+sharex|ShareX.ImageEditor/Core/ImageEffects/Filters/GlitchShiftImageEffect.cs|66|FP|görüntü efekti/çizim
+sharex|ShareX.ImageEditor/Core/ImageEffects/Filters/SliceImageEffect.cs|86|FP|görüntü efekti/çizim
+sharex|ShareX.ImageEditor/Core/ImageEffects/Filters/SliceImageEffect.cs|89|FP|görüntü efekti/çizim
+sharex|ShareX.ImageEditor/Core/ImageEffects/Filters/SliceImageEffect.cs|90|FP|görüntü efekti/çizim
+sharex|ShareX.ImageEditor/Core/ImageEffects/Filters/TornEdgeImageEffect.cs|126|FP|görüntü efekti/çizim
+sharex|ShareX.PhotoEditor/Core/BlendModes.cs|307|FP|görüntü efekti/çizim
+sharex|ShareX.PhotoEditor/Core/Resources.cs|260|FP|görüntü efekti/çizim
+sharex|ShareX.PhotoEditor/Imaging/Filters.cs|667|FP|görüntü efekti/çizim
+sharex|ShareX.PhotoEditor/Imaging/Filters.cs|833|FP|görüntü efekti/çizim
+sharex|ShareX.PhotoEditor/Imaging/Filters.cs|834|FP|görüntü efekti/çizim
+sharex|ShareX.PhotoEditor/Imaging/Filters.cs|888|FP|görüntü efekti/çizim
+sharex|ShareX.PhotoEditor/Imaging/Filters.cs|889|FP|görüntü efekti/çizim
+sharex|ShareX.PhotoEditor/Imaging/Inpainting.cs|418|FP|görüntü efekti/çizim
+sharex|ShareX.PhotoEditor/Imaging/Retouch.cs|417|FP|görüntü efekti/çizim
+sharex|ShareX.PhotoEditor/Tools/HistoryBrushTools.cs|144|FP|görüntü efekti/çizim
+sharex|ShareX.PixelEditor/Tools/PaintTools.cs|257|FP|görüntü efekti/çizim
+sharex|ShareX/EasterEggs/ShareXClicker/ShareXClickerControl.cs|645|FP|görsel/oyun öğesi
+sharex|ShareX/EasterEggs/ShareXClicker/ShareXClickerControl.cs|646|FP|görsel/oyun öğesi
+sharex|ShareX/EasterEggs/ShareXClicker/ShareXClickerControl.cs|647|FP|görsel/oyun öğesi
+simpleidserver|src/IdServer/SimpleIdServer.IdServer/Api/DeviceAuthorization/DeviceAuthorizationRequestHandler.cs|62|TP|OAuth cihaz akışı user_code System.Random ile ve 4 haneli
+tshock|TShockAPI/Extensions/RandomExt.cs|34|FP|NextString yalnızca geçici tablo adında kullanılıyor (GenericQueryBuilder)
+tshock|TShockAPI/Extensions/RandomExt.cs|37|FP|NextString yalnızca geçici tablo adında kullanılıyor
+tshock|TShockAPI/Extensions/RandomExt.cs|40|FP|NextString yalnızca geçici tablo adında kullanılıyor
+tshock|TShockAPI/TSPlayer.cs|2231|FP|oyun mantığı (hasar, renk, konum)
+tshock|TShockAPI/TSPlayer.cs|2248|FP|oyun mantığı (hasar, renk, konum)
+tshock|TShockAPI/Utils.cs|214|FP|oyun mantığı (hasar, renk, konum)
