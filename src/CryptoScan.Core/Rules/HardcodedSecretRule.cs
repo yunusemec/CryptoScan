@@ -47,6 +47,9 @@ public sealed class HardcodedSecretRule : ICryptoRule
 
         /// <summary>Değer boş ya da hiç doldurulmamış: tahmin edilebilir.</summary>
         PredictableZero,
+
+        /// <summary>Değer herkesçe bilinebilen parçalardan (makine adı, tarih, sabit metin) kuruluyor.</summary>
+        PublicParts,
     }
 
     /// <summary>Birleştirmeyi çözerken sonsuz döngüye girmemek için derinlik sınırı.</summary>
@@ -224,7 +227,19 @@ public sealed class HardcodedSecretRule : ICryptoRule
             return null;
         }
 
-        return IsEmbeddedValue(context, resolver, expression, 0) ? SecretKind.Literal : null;
+        var scan = new AssemblyScan();
+        if (!IsEmbeddedValue(context, resolver, expression, 0, scan))
+        {
+            return null;
+        }
+
+        return scan.UsesPublicParts ? SecretKind.PublicParts : SecretKind.Literal;
+    }
+
+    /// <summary>Birleştirme çözülürken toplanan bilgi: herkesçe bilinebilen parça kullanıldı mı?</summary>
+    private sealed class AssemblyScan
+    {
+        public bool UsesPublicParts { get; set; }
     }
 
     /// <summary>İfade sabit bir değer mi, yoksa tamamı sabit parçalardan mı kurulmuş?</summary>
@@ -232,7 +247,8 @@ public sealed class HardcodedSecretRule : ICryptoRule
         RuleContext context,
         ValueOriginResolver resolver,
         ExpressionSyntax expression,
-        int depth)
+        int depth,
+        AssemblyScan scan)
     {
         var constant = context.SemanticModel.GetConstantValue(expression, context.CancellationToken);
         if (constant is { HasValue: true, Value: string or char })
@@ -246,8 +262,16 @@ public sealed class HardcodedSecretRule : ICryptoRule
             return true;
         }
 
+        // Makine/kullanıcı adı, tarih/saat: kaynak kodda yazılı değil ama herkesçe
+        // bilinebilir ya da tahmin edilebilir (T-007, açık 3).
+        if (IsPubliclyKnowable(context, expression))
+        {
+            scan.UsesPublicParts = true;
+            return true;
+        }
+
         return depth < MaxAssemblyDepth
-            && IsAssembledFromEmbeddedParts(context, resolver, expression, depth);
+            && IsAssembledFromEmbeddedParts(context, resolver, expression, depth, scan);
     }
 
     /// <summary>
@@ -260,7 +284,8 @@ public sealed class HardcodedSecretRule : ICryptoRule
         RuleContext context,
         ValueOriginResolver resolver,
         ExpressionSyntax expression,
-        int depth)
+        int depth,
+        AssemblyScan scan)
     {
         var parts = AssemblyParts(context, expression);
         if (parts.IsDefaultOrEmpty)
@@ -284,6 +309,13 @@ public sealed class HardcodedSecretRule : ICryptoRule
                 continue;
             }
 
+            if (IsPubliclyKnowable(context, part))
+            {
+                scan.UsesPublicParts = true;
+                embeddedParts++;
+                continue;
+            }
+
             var origins = resolver.Resolve(part);
             if (origins.IsEmpty)
             {
@@ -294,7 +326,7 @@ public sealed class HardcodedSecretRule : ICryptoRule
             {
                 if (origin.Kind != ValueOriginKind.Expression
                     || origin.Node is not ExpressionSyntax partExpression
-                    || !IsEmbeddedValue(context, resolver, partExpression, depth + 1))
+                    || !IsEmbeddedValue(context, resolver, partExpression, depth + 1, scan))
                 {
                     return false;
                 }
@@ -306,6 +338,53 @@ public sealed class HardcodedSecretRule : ICryptoRule
         // En az bir parça gerçekten koda gömülü olmalı: yalnızca sayılardan kurulan
         // bir değer "gömülü anahtar" değil, başka bir sorundur.
         return embeddedParts > 0;
+    }
+
+    /// <summary>
+    /// Herkesçe bilinebilen ya da tahmin edilebilen çerçeve değerleri: <c>Environment.MachineName</c>,
+    /// <c>UserName</c>, <c>UserDomainName</c>, <c>OSVersion</c>; <c>DateTime/DateTimeOffset.Now/UtcNow/Today</c>.
+    /// Bunların biçimlendirmeleri (<c>.ToString("yyyyMM")</c>) ve üyeleri (<c>.Year</c>) de aynı.
+    /// Parametreden, yapılandırmadan ya da rastgele üreticiden gelen değerler bu kümede değil:
+    /// onlar bilinmeyen sayılır ve bulgu üretmez.
+    /// </summary>
+    private static bool IsPubliclyKnowable(RuleContext context, ExpressionSyntax expression)
+    {
+        var current = ExpressionContext.Unwrap(expression);
+        for (var step = 0; step < 4; step++)
+        {
+            if (context.SemanticModel.GetSymbolInfo(current, context.CancellationToken).Symbol is IPropertySymbol property
+                && CryptoTypeTable.IsFrameworkSymbol(property)
+                && property.ContainingType.ContainingNamespace?.ToDisplayString() == "System"
+                && property.IsStatic
+                && (property.ContainingType.Name, property.Name) is
+                    ("Environment", "MachineName" or "UserName" or "UserDomainName" or "OSVersion")
+                    or ("DateTime" or "DateTimeOffset", "Now" or "UtcNow" or "Today"))
+            {
+                return true;
+            }
+
+            switch (current)
+            {
+                // DateTime.UtcNow.ToString("yyyyMM"), Environment.MachineName.ToUpperInvariant()
+                case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access }
+                    when access.Name.Identifier.ValueText is "ToString" or "ToUpperInvariant" or "ToLowerInvariant"
+                        or "ToUpper" or "ToLower" or "Trim":
+                    current = ExpressionContext.Unwrap(access.Expression);
+                    continue;
+
+                // DateTime.UtcNow.Date, DateTime.Today.Month
+                case MemberAccessExpressionSyntax member
+                    when context.SemanticModel.GetSymbolInfo(member, context.CancellationToken).Symbol
+                        is IPropertySymbol { IsStatic: false }:
+                    current = ExpressionContext.Unwrap(member.Expression);
+                    continue;
+
+                default:
+                    return false;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Birleştirme ifadesinin parçaları; birleştirme değilse boş.</summary>
@@ -513,7 +592,7 @@ public sealed class HardcodedSecretRule : ICryptoRule
     /// </summary>
     private static bool IsConvincingSecret(RuleContext context, ValueOrigin origin, SecretKind kind)
     {
-        if (kind == SecretKind.PredictableZero || origin.Node is not ExpressionSyntax expression)
+        if (kind != SecretKind.Literal || origin.Node is not ExpressionSyntax expression)
         {
             return true;
         }
@@ -567,7 +646,7 @@ public sealed class HardcodedSecretRule : ICryptoRule
         => finding.RuleId == "CRY003" && finding.Severity == SeverityOf(SecretKind.PredictableZero);
 
     private static Severity SeverityOf(SecretKind kind)
-        => kind == SecretKind.PredictableZero ? Severity.High : Severity.Critical;
+        => kind == SecretKind.Literal ? Severity.Critical : Severity.High;
 
     private static int LineOf(SyntaxNode node)
         => node.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
@@ -577,6 +656,11 @@ public sealed class HardcodedSecretRule : ICryptoRule
         SecretKind.PredictableZero =>
             $"Anahtar malzemesi ({target}) tahmin edilebilir: değer boş ya da hiç doldurulmamış "
             + "(tümü sıfır). RandomNumberGenerator.Fill/GetBytes ile kriptografik rastgele değer üretin.",
+
+        SecretKind.PublicParts =>
+            $"Anahtar malzemesi ({target}) herkesçe bilinebilen değerlerden (makine/kullanıcı adı, tarih, sabit metin) "
+            + "kuruluyor: saldırgan aynı değeri yeniden üretebilir. Anahtarı rastgele üretip güvenli bir yerde saklayın "
+            + "ya da bir anahtar kasasından okuyun.",
 
         _ =>
             $"Anahtar malzemesi ({target}) koda gömülü. Kaynak koda erişen herkes anahtarı görür "
@@ -589,6 +673,10 @@ public sealed class HardcodedSecretRule : ICryptoRule
         SecretKind.PredictableZero =>
             $"\"{name}\" tahmin edilebilir bir anahtar malzemesi veriyor: değer boş ya da tümü sıfır. "
             + "RandomNumberGenerator ile üretilen değer kullanın.",
+
+        SecretKind.PublicParts =>
+            $"\"{name}\" herkesçe bilinebilen değerlerden (makine/kullanıcı adı, tarih, sabit metin) kurulan bir anahtar "
+            + "malzemesi veriyor: tahmin edilebilir. Rastgele üretilmiş ve güvenli saklanan bir değer kullanın.",
 
         _ =>
             $"\"{name}\" koda gömülü bir sır veriyor. Kaynak kod sır saklamak için uygun değil; "

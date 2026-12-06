@@ -1,3 +1,5 @@
+using CryptoScan.Core.Model;
+
 namespace CryptoScan.Tests;
 
 /// <summary>
@@ -130,6 +132,67 @@ public class RuleGapTests
 
         var finding = TestScan.Single("CRY003", source);
         Assert.Equal(TestScan.LineOf(source, "var iv = new byte[16];"), finding.Line);
+    }
+
+    // ---- Açık 3: herkesçe bilinebilen parçalardan kurulan anahtar ----
+
+    private static string KeyFrom(string material) => $$"""
+        using System;
+        using System.Security.Cryptography;
+        using System.Text;
+
+        namespace Sample;
+
+        public static class LocalProtector
+        {
+            public static byte[] Protect(string tenantId, Func<string, string> settings, byte[] payload)
+            {
+                using var aes = Aes.Create();
+                aes.Key = SHA256.HashData(Encoding.UTF8.GetBytes({{material}}));
+                return aes.EncryptCbc(payload, RandomNumberGenerator.GetBytes(16));
+            }
+        }
+        """;
+
+    [Theory]
+    [InlineData("$\"{Environment.MachineName}:{DateTime.UtcNow:yyyyMM}\"")]
+    [InlineData("Environment.UserName + \"-\" + DateTime.Today.Year")]
+    [InlineData("string.Concat(Environment.MachineName, \"|\", DateTimeOffset.UtcNow.ToString(\"yyyy-MM\"))")]
+    [InlineData("\"local-store:\" + Environment.MachineName")]
+    public void KeyBuiltFromPublicValues_IsPredictable(string material)
+    {
+        var source = KeyFrom(material);
+
+        var finding = TestScan.Single("CRY003", source);
+        Assert.Equal(TestScan.LineOf(source, "aes.Key = SHA256.HashData"), finding.Line);
+        Assert.Equal(Severity.High, finding.Severity);
+        Assert.Contains("bilinebilen", finding.Message);
+    }
+
+    [Theory]
+    [InlineData("$\"{tenantId}:{Environment.MachineName}\"")]
+    [InlineData("settings(\"Protector:Secret\") + Environment.MachineName")]
+    [InlineData("Environment.MachineName + Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))")]
+    public void KeyWithAnUnknownOrSecretPart_IsNotReported(string material)
+        => Assert.Empty(TestScan.RunRule("CRY003", KeyFrom(material)));
+
+    [Fact]
+    public void SecretNamedFieldFromPublicValues_IsPredictable()
+    {
+        const string source = """
+            using System;
+            using System.Security.Cryptography;
+
+            namespace Sample;
+
+            public static class Settings
+            {
+                public static readonly string MasterKey = Environment.MachineName + "-" + Environment.UserName;
+            }
+            """;
+
+        var finding = TestScan.Single("CRY003", source);
+        Assert.Equal(Severity.High, finding.Severity);
     }
 
     // ---- Açık 2: çıktı tamponunu dolduran BCL çağrıları ----
