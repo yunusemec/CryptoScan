@@ -25,4 +25,11 @@ public sealed record ScanRequest
     /// bulgular bu seçenekten etkilenmez.
     /// </summary>
     public bool CollectInventory { get; init; }
+
+    /// <summary>
+    /// Doluysa kurallardan sonra LLM katmanının adayları da toplanır (M4, K-33).
+    /// Tarama LLM'i çağırmaz; adaylar <see cref="Llm.HybridAnalyzer"/>'a verilir.
+    /// Bulgular bu seçenekten etkilenmez.
+    /// </summary>
+    public Llm.LlmOptions? LlmCandidates { get; init; }
 }

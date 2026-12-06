@@ -2,6 +2,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using CryptoScan.Core.Llm;
 using CryptoScan.Core.Rules;
 using CryptoScan.Core.Scanning;
 using CryptoScan.Evaluate;
@@ -20,6 +21,9 @@ var jsonPath = (string?)null;
 var showDetails = true;
 var failOnMismatch = false;
 double? minF1 = null;
+var llmConfigPath = (string?)null;
+var llmCachePath = (string?)null;
+var llmLogPath = (string?)null;
 var ruleFilter = new List<string>();
 
 for (var index = 0; index < args.Length; index++)
@@ -48,6 +52,19 @@ for (var index = 0; index < args.Length; index++)
         // CI gerileme kapısı: toplam F1 bu eşiğin altına düşerse 1 ile çık.
         case "--min-f1":
             minF1 = double.Parse(Next(args, ref index, argument), CultureInfo.InvariantCulture);
+            break;
+
+        // M4 hibrit katman (K-33): kural bulgulari + yerel LLM kararlari.
+        case "--llm":
+            llmConfigPath = Next(args, ref index, argument);
+            break;
+
+        case "--llm-cache":
+            llmCachePath = Next(args, ref index, argument);
+            break;
+
+        case "--llm-log":
+            llmLogPath = Next(args, ref index, argument);
             break;
 
         case "--help" or "-h":
@@ -97,7 +114,48 @@ var scanResult = scanner.ScanSources(sources, new ScanRequest
 {
     RootPath = corpusPath,
     RuleIds = ruleFilter.ToImmutableArray(),
+    LlmCandidates = llmConfigPath is null ? null : LlmOptions.Load(llmConfigPath),
 });
+
+if (llmConfigPath is not null)
+{
+    var ruleOnly = Scorer.Evaluate(expectations, scanResult, scanResult.RuleIds);
+    Console.WriteLine($"Yalnizca kurallar: P {Ratio(ruleOnly.Total.Precision, CultureInfo.InvariantCulture)}  "
+        + $"R {Ratio(ruleOnly.Total.Recall, CultureInfo.InvariantCulture)}  F1 {Ratio(ruleOnly.Total.F1, CultureInfo.InvariantCulture)}");
+
+    var llmOptions = LlmOptions.Load(llmConfigPath);
+    using var ollama = new OllamaClient(llmOptions);
+    var client = new CachingLlmClient(
+        ollama,
+        llmCachePath,
+        settingsKey: $"t={llmOptions.Temperature};s={llmOptions.Seed};c={llmOptions.NumCtx};think={llmOptions.Think}");
+
+    var progress = new Progress<(int Done, int Total)>(value =>
+    {
+        if (value.Done % 10 == 0 || value.Done == value.Total)
+        {
+            Console.Error.WriteLine($"  LLM {value.Done}/{value.Total}");
+        }
+    });
+
+    Console.WriteLine($"LLM: {client.ModelId}, prompt {llmOptions.PromptVersion}, {scanResult.LlmCandidates.Length} aday "
+        + $"(CRY004 {scanResult.LlmCandidates.Count(c => c.Question == LlmQuestion.WeakRandomPurpose)}, "
+        + $"CRY003 dogrulama {scanResult.LlmCandidates.Count(c => c.Question == LlmQuestion.SecretVerification)})");
+
+    var hybrid = await HybridAnalyzer.RunAsync(scanResult.Findings, scanResult.LlmCandidates, client, progress);
+    Console.WriteLine($"LLM: {hybrid.Added} bulgu eklendi, {hybrid.Removed} bulgu dusuruldu; "
+        + $"onbellek {client.Hits} isabet / {client.Misses} yeni istek; "
+        + $"cozulemeyen yanit {hybrid.Decisions.Count(d => d.Verdict.Label == LlmVerdict.Unparseable)}");
+    Console.WriteLine();
+
+    if (llmLogPath is not null)
+    {
+        WriteDecisionLog(llmLogPath, hybrid, expectations);
+        Console.WriteLine($"LLM karar kaydi: {llmLogPath}");
+    }
+
+    scanResult = scanResult with { Findings = hybrid.Findings };
+}
 
 var report = Scorer.Evaluate(expectations, scanResult, scanResult.RuleIds);
 
@@ -285,6 +343,46 @@ static void WriteJson(string path, string corpusPath, EvaluationReport report)
     }) + Environment.NewLine);
 }
 
+// Her aday icin: soru, model karari, katmanin yaptigi ve etiketle karsilastirma.
+// "expected": o satirda ilgili kuralin etiketi var mi (CRY004 adayi icin dogru
+// cevap "security", CRY003 dogrulamasi icin "secret" olmali).
+static void WriteDecisionLog(string path, HybridResult hybrid, IReadOnlyCollection<FileExpectations> expectations)
+{
+    var labels = expectations
+        .SelectMany(file => file.Labels)
+        .Select(label => (label.File, label.RuleId, label.Line))
+        .ToHashSet();
+
+    var directory = Path.GetDirectoryName(Path.GetFullPath(path));
+    if (!string.IsNullOrEmpty(directory))
+    {
+        Directory.CreateDirectory(directory);
+    }
+
+    var options = new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    using var writer = new StreamWriter(path, append: false, new UTF8Encoding(false));
+
+    foreach (var decision in hybrid.Decisions)
+    {
+        var candidate = decision.Candidate;
+        writer.WriteLine(JsonSerializer.Serialize(new
+        {
+            question = candidate.Question.ToString(),
+            ruleId = candidate.RuleId,
+            file = candidate.File,
+            line = candidate.Line,
+            subject = candidate.Subject,
+            label = decision.Verdict.Label,
+            reason = decision.Verdict.Reason,
+            action = decision.Action,
+            expected = labels.Contains((candidate.File, candidate.RuleId, candidate.Line)),
+            seconds = Math.Round(decision.Elapsed.TotalSeconds, 2),
+            cached = decision.FromCache,
+            snippet = candidate.Snippet,
+        }, options));
+    }
+}
+
 static void PrintUsage()
 {
     Console.WriteLine("Evaluate - corpus uzerinde kural dogrulugu olcumu");
@@ -298,6 +396,9 @@ static void PrintUsage()
     Console.WriteLine("      --no-details         FP/FN listesini yazdirma");
     Console.WriteLine("      --fail-on-mismatch   FP veya FN varsa 1 ile cik");
     Console.WriteLine("      --min-f1 <esik>      toplam F1 esigin altindaysa 1 ile cik");
+    Console.WriteLine("      --llm <ayar.json>    hibrit olcum: CRY004 adaylari + CRY003 dogrulamasi yerel LLM ile (K-33)");
+    Console.WriteLine("      --llm-cache <dosya>  LLM yanit onbellegi (JSONL); ayni prompt ikinci kez sorulmaz");
+    Console.WriteLine("      --llm-log <dosya>    aday basina karar kaydi (JSONL)");
     Console.WriteLine();
     Console.WriteLine("Corpus yolu verilmezse CryptoScan.sln yukari dogru aranir ve tests/Corpus kullanilir.");
     Console.WriteLine($"Uygulanmis kurallar: {string.Join(", ", RuleCatalog.ImplementedRuleIds)}");

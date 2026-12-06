@@ -554,6 +554,14 @@ public sealed class HardcodedSecretRule : ICryptoRule
         }
     }
 
+    /// <summary>
+    /// Bulgu bildirim yolundan mı geldi (adı sır belirten sabit; bkz. 2. yol)? Hedefe bağlı
+    /// bulgularda değerin bir kripto API'sine gittiği zaten belli. LLM doğrulaması (M4)
+    /// varsayılan olarak yalnızca bildirim yolundaki bulgulara uygulanır.
+    /// </summary>
+    public static bool IsDeclarationFinding(Finding finding)
+        => finding.RuleId == "CRY003" && finding.Message.StartsWith('"');
+
     private static Severity SeverityOf(SecretKind kind)
         => kind == SecretKind.PredictableZero ? Severity.High : Severity.Critical;
 
