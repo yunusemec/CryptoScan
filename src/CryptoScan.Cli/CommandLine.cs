@@ -69,6 +69,9 @@ public static class CommandLine
         var rules = new List<string>();
         var failOnFindings = false;
         var verbose = false;
+        string? summaryPath = null;
+        string? onlyFilesPath = null;
+        string? runUrl = null;
 
         for (var index = 0; index < args.Length; index++)
         {
@@ -78,6 +81,18 @@ public static class CommandLine
             {
                 case "--out" or "-o":
                     outPath = NextValue(args, ref index, argument);
+                    break;
+
+                case "--summary-out":
+                    summaryPath = NextValue(args, ref index, argument);
+                    break;
+
+                case "--only-files":
+                    onlyFilesPath = NextValue(args, ref index, argument);
+                    break;
+
+                case "--run-url":
+                    runUrl = NextValue(args, ref index, argument);
                     break;
 
                 case "--rules" or "-r":
@@ -122,9 +137,9 @@ public static class CommandLine
             return ExitError;
         }
 
-        if (format is not ("text" or "json"))
+        if (format is not ("text" or "json" or "github"))
         {
-            error.WriteLine($"hata: bilinmeyen bicim: {format} (text veya json)");
+            error.WriteLine($"hata: bilinmeyen bicim: {format} (text, json veya github)");
             return ExitError;
         }
 
@@ -148,22 +163,52 @@ public static class CommandLine
             CollectCompilationDiagnostics = verbose,
         });
 
+        // GitHub çıktısında yollar çalışma klasörüne (Actions'ta depo kökü) göre yazılır.
+        var pathPrefix = PathPrefix(path);
+        var reported = result.Findings;
+        if (onlyFilesPath is not null)
+        {
+            var wanted = ReadPathList(onlyFilesPath);
+            reported = reported.Where(finding => wanted.Contains(pathPrefix + finding.File)).ToImmutableArray();
+        }
+
         if (format == "json")
         {
-            output.WriteLine(FindingsJsonWriter.ToJson(result));
+            output.WriteLine(FindingsJsonWriter.ToJson(result with { Findings = reported }));
+        }
+        else if (format == "github")
+        {
+            foreach (var line in GitHubReportWriter.Annotations(reported, pathPrefix))
+            {
+                output.WriteLine(line);
+            }
+
+            output.WriteLine($"{result.FileCount} dosya tarandi, {result.Findings.Length} bulgu, raporlanan {reported.Length}");
         }
         else
         {
-            WriteTextReport(result, output, verbose);
+            WriteTextReport(result with { Findings = reported }, output, verbose);
         }
 
         if (outPath is not null)
         {
             FindingsJsonWriter.Write(result, outPath);
-            if (format != "json")
+            if (format == "text")
             {
                 output.WriteLine($"JSON yazildi: {outPath}");
             }
+        }
+
+        if (summaryPath is not null)
+        {
+            var summary = GitHubReportWriter.Summary(result, reported, pathPrefix, onlyFilesPath is not null, runUrl);
+            var directory = Path.GetDirectoryName(Path.GetFullPath(summaryPath));
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            File.WriteAllText(summaryPath, summary);
         }
 
         foreach (var ruleError in result.RuleErrors)
@@ -171,8 +216,28 @@ public static class CommandLine
             error.WriteLine($"uyari: kural hatasi: {ruleError}");
         }
 
-        return failOnFindings && result.Findings.Length > 0 ? ExitFindings : ExitSuccess;
+        return failOnFindings && reported.Length > 0 ? ExitFindings : ExitSuccess;
     }
+
+    /// <summary>
+    /// Tarama kökünün çalışma klasörüne göre yolu, "/" ile biten önek olarak ("" ya da "src/").
+    /// Bulgu yolları köke göre olduğu için GitHub uyarılarında bu önek eklenir.
+    /// </summary>
+    internal static string PathPrefix(string scanPath)
+    {
+        var full = Path.GetFullPath(scanPath);
+        var root = File.Exists(full) ? Path.GetDirectoryName(full) ?? full : full;
+        var relative = Path.GetRelativePath(Directory.GetCurrentDirectory(), root).Replace('\\', '/');
+        return relative is "." or "" ? string.Empty : relative.TrimEnd('/') + "/";
+    }
+
+    /// <summary>Satır başına bir yol; "./" öneki ve "\" ayırıcı normalleştirilir.</summary>
+    private static HashSet<string> ReadPathList(string listPath)
+        => File.ReadAllLines(listPath)
+            .Select(line => line.Trim().Replace('\\', '/'))
+            .Select(line => line.StartsWith("./", StringComparison.Ordinal) ? line[2..] : line)
+            .Where(line => line.Length > 0)
+            .ToHashSet(StringComparer.Ordinal);
 
     private static void WriteTextReport(ScanResult result, TextWriter output, bool verbose)
     {
@@ -463,8 +528,13 @@ public static class CommandLine
         output.WriteLine("scan secenekleri:");
         output.WriteLine("  -o, --out <dosya>        bulgulari JSON olarak bu dosyaya yaz");
         output.WriteLine("  -r, --rules <CRY002,..>  yalnizca bu kurallari calistir");
-        output.WriteLine("  -f, --format <text|json> ekran ciktisinin bicimi (varsayilan: text)");
-        output.WriteLine("      --fail-on-findings   bulgu varsa 1 ile cik");
+        output.WriteLine("  -f, --format <text|json|github> ekran ciktisinin bicimi (varsayilan: text;");
+        output.WriteLine("                           github: GitHub Actions satir ici uyarilari)");
+        output.WriteLine("      --summary-out <dosya> Markdown ozet (PR yorumu / is ozeti icin)");
+        output.WriteLine("      --only-files <liste> yalnizca bu dosyalardaki bulgulari raporla (satir basina bir yol,");
+        output.WriteLine("                           calisma klasorune gore; tarama yine tum klasoru derler)");
+        output.WriteLine("      --run-url <url>      ozetin altina calistirma baglantisi");
+        output.WriteLine("      --fail-on-findings   raporlanan bulgu varsa 1 ile cik");
         output.WriteLine("      --verbose            hedef kodun derleme hatalarini da goster");
         output.WriteLine();
         output.WriteLine($"cbom secenekleri (CycloneDX {CbomJsonWriter.SpecVersion} kriptografik envanter):");
