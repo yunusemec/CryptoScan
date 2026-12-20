@@ -1,6 +1,6 @@
 # Kararlar: CryptoScan (YMH455 Bitirme Projesi)
 
-Son güncelleme: 19.12.2026
+Son güncelleme: 20.12.2026
 
 Bu dosya projenin tek doğruluk kaynağıdır. Her ajan göreve başlamadan önce baştan sona okur.
 
@@ -94,13 +94,13 @@ Raporun güvenilirliği bu bölüme bağlıdır. İhlal edilirse ölçüm çöpe
 | M4 | LLM katmanı: (a) CRY004/CRY003 adaylarını "güvenlik amaçlı mı?" diye sınıflandırma (hibrit), (b) düzeltme önerisi; 2209-A hipotezleri (H1–H3) burada sınanır | (a) ✅ hibrit katman, v3 F1 0.905, GD kesinlik 0.946 (`docs/m4-olcum.md`); (b) ✅ düzeltme önerisi, otomatik ölçütü geçen 0.504, örneklemde anlamsal doğru 14/20 (`docs/m4b-olcum.md`) |
 | M5 | Doğrulayıcı; "N hatanın %X'i düzeltildi" tablosu | ilk sürüm: derleme + yeniden tarama (K-37) ve IV veri akışı (K-38); 121 hedefin 55'i tüm ölçütleri geçiyor (`docs/t007-m5-olcum.md`); v5 kör: 1 doğru ret, 0 yanlış ret, 1 kaçırma (`docs/v5-olcum.md`) |
 | GD | Gerçek dünya örneklemi (GitHub'dan C# projeleri) | ✅ 20 depo, 314 bulgu, kesinlik 0.887 (`docs/gd-olcum.md`); kör kontrol örneklemi işaretlenmedi, tek işaretleyici sınırlılığı (K-32 notu) |
-| Demo | README, GitHub Action, web arayüzü | ✅ 19.12.2026 (K-41); public yapma A-4 |
+| Demo | README, GitHub Action, web arayüzü, public repo | ✅ 19.12.2026 (K-41); public 20.12.2026 (A-4) |
 
 ## 6. Açık kararlar
 - ~~**A-1**~~ M4 LLM katmanı: kapandı (K-33; sıfır bütçe, yerel model, koordinatör onayı 06.12.2026).
 - ~~**A-2**~~ v3 ölçüm zamanı: kapandı (K-31; Yunus zamanlamayı Claude Code'a bıraktı).
 - ~~**A-3**~~ GD protokolü: kapandı (K-32; koordinatör onayı, 06.12.2026).
-- **A-4** Reponun public yapılma zamanı. Yunus.
+- ~~**A-4**~~ Reponun public yapılma zamanı: kapandı (Yunus'un kararı, 20.12.2026; depo public yapıldı, öncesinde git geçmişinde sır ve kişisel veri taraması temiz çıktı).
 
 ## 7. Karar geçmişi
 | Tarih | Karar |
@@ -119,4 +119,5 @@ Raporun güvenilirliği bu bölüme bağlıdır. İhlal edilirse ölçüm çöpe
 | 06.12.2026 | K-38: T-007 üç kural açığı kapatıldı (v2 0.896, v3 0.891, v4 0.894; GD değişmedi); M5 IV veri akışı kontrolü; CI eşikleri yükseltildi. |
 | 06.12.2026 | K-39: v5 hold-out protokolü ve ölçüm ayarları ölçümden önce donduruldu (kurallar, hibrit, düzeltme + M5 ayrı raporlanacak). |
 | 06.12.2026 | K-40: v5 tek seferlik tam kör ölçüm; kurallar 0.879, hibrit 0.947 (p = 0.031), düzeltme 10/25 (9/10 elle doğru); v5 depoya alındı, CI'ya v5 kapısı eklendi. |
+| 20.12.2026 | A-4 kapandı: depo public yapıldı (Yunus). |
 | 19.12.2026 | K-41: demo kilometre taşı (README, GitHub Action, yerel web arayüzü, `samples/demo`). K-32 notu: GD kör kontrol örneklemi işaretlenmedi, tek işaretleyici sınırlılığı. |

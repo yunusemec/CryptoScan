@@ -111,7 +111,7 @@ jobs:
           cbom: "true"
 ```
 
-Bu depoda `.github/workflows/cryptoscan.yml` aynı Action'ı kullanır: PR'larda depoyu tarar, `dev`/`master`'a push'ta `samples/demo`'yu tarayarak Action'ın duman testini yapar. Depo private olduğu sürece Action başka depolardan ancak deponun Actions erişim ayarı (Settings → Actions → General → Access) izin verirse kullanılabilir. LLM katmanı CI'da çalışmaz; Action yalnızca kural tabanlı taramadır.
+Bu depoda `.github/workflows/cryptoscan.yml` aynı Action'ı kullanır: PR'larda depoyu tarar, `dev`/`master`'a push'ta `samples/demo`'yu tarayarak Action'ın duman testini yapar. LLM katmanı CI'da çalışmaz; Action yalnızca kural tabanlı taramadır.
 
 GitHub bir adımda her düzeyden sınırlı sayıda satır içi uyarı gösterir; Action en önemlileri önce yazar, tam liste özet yorumda (ilk 100 satır) ve `findings.json`'dadır.
 
@@ -191,4 +191,4 @@ CI (`.github/workflows/tests.yml`) her push ve PR'da derleme, birim testleri, co
 
 ## Lisans
 
-Henüz belirlenmedi. Depo şimdilik private.
+Henüz belirlenmedi.
