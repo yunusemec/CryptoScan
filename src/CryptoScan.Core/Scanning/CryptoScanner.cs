@@ -101,6 +101,15 @@ public sealed class CryptoScanner
                 cancellationToken)
             : CryptoInventory.Empty;
 
+        var llmCandidates = request.LlmCandidates is { } llmOptions
+            ? Llm.CandidateCollector.Collect(
+                parsed.Compilation,
+                parsed.Trees,
+                orderedFindings,
+                llmOptions,
+                cancellationToken)
+            : ImmutableArray<Llm.LlmCandidate>.Empty;
+
         stopwatch.Stop();
 
         return new ScanResult
@@ -114,6 +123,7 @@ public sealed class CryptoScanner
             CompilationErrors = compilationErrors,
             RuleErrors = ruleErrors.ToImmutable(),
             Inventory = inventory,
+            LlmCandidates = llmCandidates,
         };
     }
 

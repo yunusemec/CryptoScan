@@ -1,0 +1,130 @@
+# CryptoScan GitHub Action (K-41): C# kodunu kural tabanlı tarar; PR'da satır içi uyarı,
+# özet yorum, iş özeti ve CBOM (CycloneDX 1.6) üretir. LLM katmanı burada çalışmaz.
+name: CryptoScan
+description: C# kodundaki hatalı kriptografi kullanımını bulur, PR'da gösterir ve kriptografik envanter (CBOM) çıkarır.
+author: yunusemec
+branding:
+  icon: lock
+  color: blue
+
+inputs:
+  path:
+    description: Taranacak klasör (depo köküne göre).
+    default: "."
+  rules:
+    description: Yalnızca bu kurallar (virgülle, ör. CRY001,CRY002). Boşsa beşi de.
+    default: ""
+  only-changed:
+    description: PR'da yalnızca değişen .cs dosyalarındaki bulguları raporla (tarama yine tüm klasörü derler).
+    default: "true"
+  comment:
+    description: PR'a özet yorum yaz ya da önceki yorumu güncelle (pull-requests write izni gerekir).
+    default: "true"
+  fail-on-findings:
+    description: Raporlanan bulgu varsa adımı başarısız say.
+    default: "false"
+  cbom:
+    description: CBOM (cbom.json) üret ve iş çıktısına ekle.
+    default: "true"
+  github-token:
+    description: PR dosya listesi ve yorum için belirteç.
+    default: ${{ github.token }}
+
+outputs:
+  findings:
+    description: Raporlanan bulgu sayısı.
+    value: ${{ steps.scan.outputs.findings }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 8.0.x
+
+    - name: CryptoScan derleme
+      shell: bash
+      run: dotnet build "$GITHUB_ACTION_PATH/src/CryptoScan.Cli/CryptoScan.Cli.csproj" -c Release -o "$RUNNER_TEMP/cryptoscan-bin" --nologo -v q
+
+    - name: Değişen dosyalar
+      if: github.event_name == 'pull_request' && inputs.only-changed == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR: ${{ github.event.pull_request.number }}
+        BASE: ${{ github.event.pull_request.base.sha }}
+      run: |
+        list="$RUNNER_TEMP/cryptoscan-changed.txt"
+        if ! gh pr diff "$PR" --repo "$GITHUB_REPOSITORY" --name-only > "$list" 2>/dev/null; then
+          # Yedek yol: birleştirme commit'i ile taban arasındaki fark.
+          git fetch --no-tags --depth=1 origin "$BASE"
+          git diff --name-only --diff-filter=ACMR "$BASE" HEAD > "$list"
+        fi
+        grep -E '\.cs$' "$list" > "$list.cs" || true
+        mv "$list.cs" "$list"
+        echo "Değişen .cs dosyası: $(wc -l < "$list")"
+
+    - name: Tarama
+      id: scan
+      shell: bash
+      env:
+        SCAN_PATH: ${{ inputs.path }}
+        RULES: ${{ inputs.rules }}
+        FAIL: ${{ inputs.fail-on-findings }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        out="$RUNNER_TEMP/cryptoscan"
+        mkdir -p "$out"
+        args=(scan "$SCAN_PATH" --format github --out "$out/findings.json" --summary-out "$out/summary.md" --run-url "$RUN_URL")
+        [ -n "$RULES" ] && args+=(--rules "$RULES")
+        [ -f "$RUNNER_TEMP/cryptoscan-changed.txt" ] && args+=(--only-files "$RUNNER_TEMP/cryptoscan-changed.txt")
+        [ "$FAIL" = "true" ] && args+=(--fail-on-findings)
+        set +e
+        dotnet "$RUNNER_TEMP/cryptoscan-bin/cryptoscan.dll" "${args[@]}" | tee "$out/annotations.txt"
+        code=${PIPESTATUS[0]}
+        set -e
+        cat "$out/summary.md" >> "$GITHUB_STEP_SUMMARY"
+        echo "findings=$(grep -c '^::' "$out/annotations.txt" || true)" >> "$GITHUB_OUTPUT"
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        if [ "$code" -ge 2 ]; then exit "$code"; fi
+
+    - name: CBOM
+      if: inputs.cbom == 'true'
+      shell: bash
+      env:
+        SCAN_PATH: ${{ inputs.path }}
+      run: dotnet "$RUNNER_TEMP/cryptoscan-bin/cryptoscan.dll" cbom "$SCAN_PATH" --out "$RUNNER_TEMP/cryptoscan/cbom.json" --quiet
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: cryptoscan
+        path: |
+          ${{ runner.temp }}/cryptoscan/findings.json
+          ${{ runner.temp }}/cryptoscan/cbom.json
+          ${{ runner.temp }}/cryptoscan/summary.md
+
+    - name: PR yorumu
+      if: github.event_name == 'pull_request' && inputs.comment == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR: ${{ github.event.pull_request.number }}
+      run: |
+        body="$RUNNER_TEMP/cryptoscan/summary.md"
+        # Önceki CryptoScan yorumu varsa güncellenir; PR'da tek yorum kalır.
+        id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+          --jq '.[] | select(.body | startswith("<!-- cryptoscan-report -->")) | .id' 2>/dev/null | tail -n1) || id=""
+        if [ -n "$id" ]; then
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F "body=@$body" > /dev/null \
+            || echo "::warning::CryptoScan PR yorumu güncellenemedi (pull-requests: write izni gerekir)."
+        else
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file "$body" \
+            || echo "::warning::CryptoScan PR yorumu yazılamadı (pull-requests: write izni gerekir)."
+        fi
+
+    - name: Sonuç
+      if: inputs.fail-on-findings == 'true' && steps.scan.outputs.exit-code == '1'
+      shell: bash
+      run: |
+        echo "::error::CryptoScan ${{ steps.scan.outputs.findings }} bulgu raporladı."
+        exit 1

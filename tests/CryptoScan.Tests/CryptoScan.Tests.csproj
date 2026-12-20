@@ -31,6 +31,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\CryptoScan.Core\CryptoScan.Core.csproj" />
     <ProjectReference Include="..\..\tools\Evaluate\Evaluate.csproj" />
+    <ProjectReference Include="..\..\src\CryptoScan.Cli\CryptoScan.Cli.csproj" />
+    <ProjectReference Include="..\..\src\CryptoScan.Web\CryptoScan.Web.csproj" />
   </ItemGroup>
 
 </Project>

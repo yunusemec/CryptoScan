@@ -267,4 +267,42 @@ public class EvaluationTests
 
         return Scorer.Evaluate(expectations, scanResult, scanResult.RuleIds);
     }
+
+    [Fact]
+    public void Manifest_ReadsViolationsAndCleanFiles()
+    {
+        const string manifest = "file,rule,line\nA/One.cs,CRY002,12\nA/One.cs,cry004,30\nB/Two.cs,NONE,\n";
+
+        var expectations = LabelParser.ParseManifest(manifest, new[] { "A/One.cs", "B/Two.cs" });
+
+        var one = expectations.Single(file => file.File == "A/One.cs");
+        Assert.Equal(new[] { ("CRY002", 12), ("CRY004", 30) }, one.Labels.Select(label => (label.RuleId, label.Line)));
+        Assert.False(one.DeclaredClean);
+        Assert.True(expectations.Single(file => file.File == "B/Two.cs").DeclaredClean);
+        Assert.All(expectations, file => Assert.Empty(file.Problems));
+    }
+
+    [Fact]
+    public void Manifest_ReportsMissingUnknownAndMalformedEntries()
+    {
+        const string manifest = "file,rule,line\nA/One.cs,CRY002,x\nGhost.cs,NONE,\nC/Three.cs,CRY001,4,extra\n";
+
+        var problems = LabelParser.ParseManifest(manifest, new[] { "A/One.cs", "B/Two.cs" })
+            .SelectMany(file => file.Problems)
+            .ToArray();
+
+        Assert.Contains(problems, problem => problem.Contains("gecersiz satir"));
+        Assert.Contains(problems, problem => problem.Contains("Ghost.cs diskte yok"));
+        Assert.Contains(problems, problem => problem.Contains("uc alan"));
+        Assert.Contains(problems, problem => problem.Contains("B/Two.cs: manifestte yok"));
+    }
+
+    [Fact]
+    public void Manifest_RequiresHeader()
+    {
+        var problems = LabelParser.ParseManifest("A/One.cs,NONE,\n", new[] { "A/One.cs" })
+            .SelectMany(file => file.Problems);
+
+        Assert.Contains(problems, problem => problem.Contains("file,rule,line"));
+    }
 }

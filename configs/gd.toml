@@ -1,0 +1,164 @@
+# Gerçek dünya (GD) C# örneklem yapılandırması (T-005, K-21)
+# Tüm depolar 06.12.2026 itibarıyla varsayılan dal HEAD SHA'sına sabitlenmiştir.
+# Seçim ölçütleri (öneri): birincil dil C#, public, fork değil, arşivlenmemiş,
+# son 3 yılda push almış, >=200 yıldız, <500 MB, System.Security.Cryptography kullanımı doğrulandı.
+
+[scan]
+cli_project = "src/CryptoScan.Cli"
+configuration = "Release"
+timeout_s = 300
+cbom = true
+
+# --- Web / API / Medya / CMS ---
+
+[[repo]]
+name = "jellyfin"
+url = "https://github.com/jellyfin/jellyfin"
+commit = "9514e36f7eb67aa0b357d1da3d802ea2808f985a"
+stars = 60095
+reason = "Web/Medya Sunucusu: Açık kaynak medya sunucusu ve ASP.NET Core web API arka ucu."
+
+[[repo]]
+name = "jackett"
+url = "https://github.com/Jackett/Jackett"
+commit = "1fa73d2a1f25585a0c8ba9f5303a608a1774f3e3"
+stars = 16492
+reason = "Web/API Proxy: Torrent izleyicileri için ASP.NET Core API köprü sunucusu."
+
+[[repo]]
+name = "squidex"
+url = "https://github.com/Squidex/squidex"
+commit = "932f22ee8a4d700b955c9bd065a2c0df3427c720"
+stars = 2518
+reason = "Web/CMS: Çok kiracılı headless içerik yönetim sistemi ve API."
+
+[[repo]]
+name = "mail-archiver"
+url = "https://github.com/s1t5/mail-archiver"
+commit = "ef8d3a0562d1a1491a2658ccc137f76aed850907"
+stars = 2291
+reason = "Web/E-posta: Çoklu hesap e-posta arşivleme ve senkronizasyon web uygulaması."
+
+# --- Kimlik Doğrulama / Güvenlik Uygulamaları ---
+
+[[repo]]
+name = "bitwarden-server"
+url = "https://github.com/bitwarden/server"
+commit = "e996b536431a535c0f366bc8afa763801395fd8d"
+stars = 20789
+reason = "Kimlik/Güvenlik: Parola yöneticisi sunucu arka ucu ve kimlik doğrulama API'si."
+
+[[repo]]
+name = "openiddict-core"
+url = "https://github.com/openiddict/openiddict-core"
+commit = "7bd7329cf08dbcb7a2e74c100cfe61c7f1fb35b2"
+stars = 5312
+reason = "Kimlik Doğrulama: .NET için OAuth 2.0 ve OpenID Connect yığını."
+
+[[repo]]
+name = "simpleidserver"
+url = "https://github.com/simpleidserver/SimpleIdServer"
+commit = "57ab71c9b63a687e10f9e63357251b66decb2cfa"
+stars = 892
+reason = "Kimlik Doğrulama: ASP.NET Core tabanlı OIDC, OAuth 2.0 ve FAPI kimlik sunucusu."
+
+# --- Masaüstü / GUI Uygulamaları ---
+
+[[repo]]
+name = "sharex"
+url = "https://github.com/ShareX/ShareX"
+commit = "9a806cad31da045b8d474f406a2ddc20280a86df"
+stars = 41736
+reason = "Masaüstü/Üretkenlik: Ekran yakalama, kayıt ve uzak servislere paylaşım uygulaması."
+
+[[repo]]
+name = "screentogif"
+url = "https://github.com/NickeManarin/ScreenToGif"
+commit = "a4d0a67c2131cd048ceec86cd40afc2f1a06f2fd"
+stars = 28052
+reason = "Masaüstü/Medya: WPF tabanlı ekran kaydedici ve GIF/video düzenleyici."
+
+[[repo]]
+name = "sourcegit"
+url = "https://github.com/sourcegit-org/sourcegit"
+commit = "197646fd4e4cdd344bc9baa21aaedfbb4de53865"
+stars = 6658
+reason = "Masaüstü/Geliştirici GUI: Avalonia tabanlı çapraz platform Git masaüstü istemcisi."
+
+# --- Oyun / Oyun Motoru / Oyun Sunucusu ---
+
+[[repo]]
+name = "openra"
+url = "https://github.com/OpenRA/OpenRA"
+commit = "b70cab2b43d831039b21528ac88f46180ae02b88"
+stars = 17934
+reason = "Oyun/Motor: Çapraz platform gerçek zamanlı strateji oyun motoru."
+
+[[repo]]
+name = "tshock"
+url = "https://github.com/Pryaxis/TShock"
+commit = "b25b3e5bf59870e08175a33df3f8a9c7fc9958c1"
+stars = 2926
+reason = "Oyun/Sunucu: Terraria çok oyunculu oyun sunucusu ve hesap/yetki yönetimi."
+
+[[repo]]
+name = "impostor"
+url = "https://github.com/Impostor/Impostor"
+commit = "7832db09839d6a73b78356470cb377d657c8e259"
+stars = 2381
+reason = "Oyun/Sunucu: Among Us için açık kaynak çok oyunculu oyun sunucusu."
+
+# --- Ağ / Sunucu / İletişim ---
+
+[[repo]]
+name = "dnsserver"
+url = "https://github.com/TechnitiumSoftware/DnsServer"
+commit = "9c16176002f17d88a255180d2668169411dc39e7"
+stars = 10526
+reason = "Ağ/DNS Sunucusu: DNSSEC, DoT ve DoH destekli yetkili ve özyinelemeli DNS sunucusu."
+
+[[repo]]
+name = "mqttnet"
+url = "https://github.com/dotnet/MQTTnet"
+commit = "9a0b6b7eedc6f5b155bf7b09124c95d3ce169d5a"
+stars = 5085
+reason = "Ağ/Protokol: Yüksek performanslı MQTT istemci ve broker kitaplığı."
+
+[[repo]]
+name = "slskd"
+url = "https://github.com/slskd/slskd"
+commit = "64773ef2c80cc2f098016f1f3570aa8760635f64"
+stars = 4390
+reason = "Ağ/P2P: Soulseek dosya paylaşım ağı için istemci-sunucu web uygulaması."
+
+# --- Veritabanı / Veri Erişimi ---
+
+[[repo]]
+name = "litedb"
+url = "https://github.com/litedb-org/LiteDB"
+commit = "b3c4406231908c6ca29f6d4b2769aa08351d6fc2"
+stars = 9499
+reason = "Veritabanı: Şifreleme destekli tek dosyalı gömülü .NET NoSQL belge veritabanı."
+
+[[repo]]
+name = "npgsql"
+url = "https://github.com/npgsql/npgsql"
+commit = "dee1c6f383138ddf0e43d7674b5b4343df09a86c"
+stars = 3774
+reason = "Veritabanı Sürücüsü: PostgreSQL için .NET veri sağlayıcısı ve SCRAM/TLS doğrulaması."
+
+# --- Araç / CLI / Yedekleme ---
+
+[[repo]]
+name = "powershell"
+url = "https://github.com/PowerShell/PowerShell"
+commit = "a9cd0454d4d8e47d158b36b913dd3b73638ed01c"
+stars = 56412
+reason = "Araç/CLI: Çapraz platform komut kabuğu ve betik otomasyon motoru."
+
+[[repo]]
+name = "duplicati"
+url = "https://github.com/duplicati/duplicati"
+commit = "2b0166a1f1fdc851fd405404f1623b7b6ae17b77"
+stars = 15245
+reason = "Araç/Yedekleme: Şifreli artımlı bulut yedekleme uygulaması."

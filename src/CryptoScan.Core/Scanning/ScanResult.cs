@@ -37,4 +37,7 @@ public sealed record ScanResult
     /// (<see cref="CryptoInventory.Collected"/> bunu söyler).
     /// </summary>
     public CryptoInventory Inventory { get; init; } = CryptoInventory.Empty;
+
+    /// <summary>LLM katmanının adayları; yalnızca <see cref="ScanRequest.LlmCandidates"/> doluysa.</summary>
+    public ImmutableArray<Llm.LlmCandidate> LlmCandidates { get; init; } = ImmutableArray<Llm.LlmCandidate>.Empty;
 }

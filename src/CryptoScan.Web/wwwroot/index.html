@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CryptoScan</title>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --text: #1b1f24; --muted: #5b6573; --line: #dde1e6;
+  --accent: #2f5bd3; --accent-text: #ffffff; --code-bg: #f3f4f6; --hl: #fff3c4;
+  --crit: #b42318; --high: #c4320a; --med: #a15c07; --low: #456; --ok: #067647; --okbg: #e7f6ec; --warnbg: #fef0c7; --errbg: #fee4e2;
+  --add: #e6f4ea; --del: #fdecea;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111418; --panel: #1a1e24; --text: #e6e8eb; --muted: #9aa3ad; --line: #2c323a;
+    --accent: #6d8ff0; --accent-text: #0d1117; --code-bg: #14181d; --hl: #3a3313;
+    --crit: #ff8a80; --high: #ffab70; --med: #f5c26b; --low: #9fb3c8; --ok: #7ee2a8; --okbg: #12301f; --warnbg: #3a2e10; --errbg: #3b1714;
+    --add: #13301d; --del: #3a1715;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 64px; }
+header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+h1 { font-size: 24px; margin: 0; letter-spacing: -0.01em; }
+.sub { color: var(--muted); margin: 4px 0 0; max-width: 640px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 13px; color: var(--muted); background: var(--panel); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.dot.on { background: var(--ok); }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 12px; flex-wrap: wrap; }
+.tab { background: none; border: none; color: var(--muted); padding: 8px 12px; font: inherit; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tab.active { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+textarea { width: 100%; min-height: 260px; resize: vertical; font: 13px/1.45 ui-monospace, "Cascadia Code", Consolas, monospace; background: var(--code-bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+button.primary { background: var(--accent); color: var(--accent-text); border: none; border-radius: 8px; padding: 9px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+button.secondary { background: none; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px; font: inherit; cursor: pointer; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+label.check { display: inline-flex; gap: 8px; align-items: center; color: var(--muted); font-size: 14px; }
+.hint { color: var(--muted); font-size: 13px; }
+.error { color: var(--crit); background: var(--errbg); border-radius: 8px; padding: 10px 12px; margin-top: 12px; }
+.summary { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.chip { border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px; font-size: 13px; background: var(--code-bg); }
+.chip b { font-variant-numeric: tabular-nums; }
+.file { margin-top: 16px; }
+.file h3 { font: 600 14px ui-monospace, Consolas, monospace; margin: 0 0 8px; color: var(--muted); }
+.finding { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 10px; overflow: hidden; }
+.fhead { padding: 10px 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.rule { font: 600 12px ui-monospace, Consolas, monospace; padding: 2px 6px; border-radius: 4px; background: var(--code-bg); border: 1px solid var(--line); }
+.sev { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.sev.critical { color: var(--crit); } .sev.high { color: var(--high); } .sev.medium { color: var(--med); } .sev.low, .sev.info { color: var(--low); }
+.loc { font: 12px ui-monospace, Consolas, monospace; color: var(--muted); }
+.src { font-size: 12px; color: var(--muted); }
+.msg { padding: 0 12px 10px; }
+pre.code, textarea { font-variant-ligatures: none; }
+pre.code { margin: 0; background: var(--code-bg); border-top: 1px solid var(--line); padding: 8px 0; overflow-x: auto; font: 12.5px/1.5 ui-monospace, "Cascadia Code", Consolas, monospace; }
+pre.code span.l { display: block; padding: 0 12px; white-space: pre; }
+pre.code span.l.hit { background: var(--hl); }
+pre.code span.l.rel { background: color-mix(in srgb, var(--hl) 45%, transparent); }
+pre.code span.n { display: inline-block; width: 3.2em; color: var(--muted); user-select: none; }
+.factions { padding: 10px 12px; border-top: 1px solid var(--line); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.fix { border-top: 1px solid var(--line); padding: 12px; }
+.verdict { border-radius: 6px; padding: 8px 10px; font-size: 14px; margin-bottom: 10px; }
+.verdict.ok { background: var(--okbg); color: var(--ok); }
+.verdict.bad { background: var(--warnbg); color: var(--med); }
+.diff { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.diff > div { min-width: 0; }
+.diff h4 { margin: 0 0 4px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.diff pre.code { border: 1px solid var(--line); border-radius: 6px; }
+pre.code span.l.add { background: var(--add); }
+pre.code span.l.del { background: var(--del); }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: 13px; }
+td.mono { font: 12.5px ui-monospace, Consolas, monospace; }
+.risk { color: var(--high); font-weight: 600; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.stat { background: var(--code-bg); border-radius: 8px; padding: 10px 12px; }
+.stat b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: 13px; }
+.empty { color: var(--muted); padding: 16px 0; }
+.spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: -2px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.hidden { display: none !important; }
+footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
+@media (max-width: 720px) { .diff { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>CryptoScan</h1>
+      <p class="sub">C# kodundaki hatalı kriptografi kullanımını bulur, kriptografik envanteri (CycloneDX 1.6 CBOM) çıkarır ve yerel modelle taslak düzeltme önerir. Kod bu makineden çıkmaz.</p>
+    </div>
+    <span class="pill" id="llmPill"><span class="dot" id="llmDot"></span><span id="llmText">Yerel model denetleniyor…</span></span>
+  </header>
+
+  <section class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-input="paste">Kod yapıştır</button>
+      <button class="tab" data-input="upload">Dosya yükle</button>
+    </div>
+    <div id="input-paste">
+      <textarea id="code" spellcheck="false" placeholder="// C# kodunu buraya yapıştırın (bir ya da birkaç sınıf)"></textarea>
+    </div>
+    <div id="input-upload" class="hidden">
+      <input type="file" id="files" accept=".cs,.zip" multiple>
+      <p class="hint">.cs dosyaları (birden çok seçilebilir) ya da bir proje klasörünün .zip'i. bin/obj klasörleri atlanır; sınır 500 dosya, yaklaşık 8 MB.</p>
+      <p class="hint" id="fileInfo"></p>
+    </div>
+    <div class="row">
+      <button class="primary" id="scanBtn">Tara</button>
+      <button class="secondary" id="sampleBtn">Örnek projeyi yükle</button>
+      <label class="check"><input type="checkbox" id="hybrid"> Hibrit: CRY004/CRY003 adaylarını yerel modele sor</label>
+    </div>
+    <div id="scanError" class="error hidden"></div>
+  </section>
+
+  <section id="results" class="hidden">
+    <div class="panel">
+      <div class="summary" id="summary"></div>
+    </div>
+    <div class="panel">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-view="findings">Bulgular</button>
+        <button class="tab" data-view="cbom">Envanter (CBOM)</button>
+        <button class="tab hidden" data-view="llm" id="llmTab">LLM kararları</button>
+      </div>
+      <div id="view-findings"></div>
+      <div id="view-cbom" class="hidden"></div>
+      <div id="view-llm" class="hidden"></div>
+    </div>
+  </section>
+
+  <footer>
+    Kurallar: CRY001 eski/kırık algoritma · CRY002 güvensiz mod (ECB) · CRY003 gömülü/tahmin edilebilir anahtar-IV · CRY004 zayıf rastgelelik · CRY005 kuantuma dayanıksız asimetrik.
+    Düzeltme önerileri taslaktır: otomatik denetim (derleme, yeniden tarama, IV veri akışı) anlamsal doğruluğu garanti etmez.
+  </footer>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const state = { mode: "paste", uploaded: null, llm: false, scan: null };
+
+function esc(text) {
+  return String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+async function api(path, body) {
+  const response = await fetch(path, body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || data.title || `Sunucu hatası (${response.status})`);
+  return data;
+}
+
+// ---- Durum ----
+async function loadStatus() {
+  try {
+    const status = await api("/api/status");
+    state.llm = status.llm.available;
+    $("llmDot").classList.toggle("on", state.llm);
+    $("llmText").textContent = state.llm
+      ? `Yerel model hazır (${status.llm.hybridModel}, ${status.llm.fixModel})`
+      : status.llm.message;
+    $("hybrid").disabled = !state.llm;
+    $("sampleBtn").classList.toggle("hidden", status.samples === 0);
+  } catch {
+    $("llmText").textContent = "Sunucuya ulaşılamadı.";
+  }
+}
+
+// ---- Girdi ----
+document.querySelectorAll("[data-input]").forEach((tab) => tab.addEventListener("click", () => {
+  state.mode = tab.dataset.input;
+  document.querySelectorAll("[data-input]").forEach((t) => t.classList.toggle("active", t === tab));
+  $("input-paste").classList.toggle("hidden", state.mode !== "paste");
+  $("input-upload").classList.toggle("hidden", state.mode !== "upload");
+}));
+
+$("files").addEventListener("change", async (event) => {
+  const list = [...event.target.files];
+  const zip = list.find((f) => f.name.toLowerCase().endsWith(".zip"));
+  if (zip) {
+    const bytes = new Uint8Array(await zip.arrayBuffer());
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    state.uploaded = { zipBase64: btoa(binary) };
+    $("fileInfo").textContent = `${zip.name} (${Math.round(zip.size / 1024)} KB)`;
+  } else {
+    const files = await Promise.all(list.map(async (f) => ({ path: f.webkitRelativePath || f.name, text: await f.text() })));
+    state.uploaded = { files };
+    $("fileInfo").textContent = `${files.length} dosya seçildi`;
+  }
+});
+
+$("sampleBtn").addEventListener("click", async () => {
+  const files = await api("/api/sample");
+  state.uploaded = { files };
+  state.mode = "upload";
+  document.querySelector('[data-input="upload"]').click();
+  $("fileInfo").textContent = `Örnek proje: ${files.map((f) => f.path).join(", ")}`;
+});
+
+$("scanBtn").addEventListener("click", scan);
+
+async function scan() {
+  const hybrid = $("hybrid").checked && state.llm;
+  let body;
+  if (state.mode === "paste") {
+    const text = $("code").value;
+    if (!text.trim()) return showError("Önce kod yapıştırın.");
+    body = { files: [{ path: "Kod.cs", text }], hybrid };
+  } else {
+    if (!state.uploaded) return showError("Önce dosya seçin.");
+    body = { ...state.uploaded, hybrid };
+  }
+
+  const button = $("scanBtn");
+  button.disabled = true;
+  button.innerHTML = `<span class="spinner"></span> ${hybrid ? "Taranıyor, model soruluyor…" : "Taranıyor…"}`;
+  $("scanError").classList.add("hidden");
+  try {
+    state.scan = await api("/api/scan", body);
+    render();
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Tara";
+  }
+}
+
+function showError(message) {
+  $("scanError").textContent = message;
+  $("scanError").classList.remove("hidden");
+}
+
+// ---- Sonuç ----
+document.querySelectorAll("[data-view]").forEach((tab) => tab.addEventListener("click", () => {
+  document.querySelectorAll("[data-view]").forEach((t) => t.classList.toggle("active", t === tab));
+  ["findings", "cbom", "llm"].forEach((v) => $(`view-${v}`).classList.toggle("hidden", v !== tab.dataset.view));
+}));
+
+function render() {
+  const s = state.scan;
+  $("results").classList.remove("hidden");
+  const chips = Object.entries(s.byRule).map(([rule, n]) => `<span class="chip">${esc(rule)} <b>${n}</b></span>`).join("");
+  $("summary").innerHTML =
+    `<span class="chip"><b>${s.fileCount}</b> dosya</span>` +
+    `<span class="chip"><b>${s.findings.length}</b> bulgu</span>${chips}` +
+    `<span class="chip"><b>${s.inventorySummary.total}</b> kriptografik varlık, <b>${s.inventorySummary.quantumVulnerable}</b> kuantuma dayanıksız</span>` +
+    `<span class="hint">${s.durationMs} ms${s.hybrid ? ` · hibrit (${esc(s.llmModel)})` : " · yalnızca kurallar"}</span>`;
+
+  renderFindings(s);
+  renderCbom(s);
+  $("llmTab").classList.toggle("hidden", !s.hybrid);
+  renderDecisions(s);
+  document.querySelector('[data-view="findings"]').click();
+  $("results").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function sourceLines(path) {
+  const file = state.scan.files.find((f) => f.path === path);
+  return file ? file.text.replace(/\r\n/g, "\n").split("\n") : [];
+}
+
+function excerpt(finding) {
+  const lines = sourceLines(finding.file);
+  const related = new Set(finding.relatedLines || []);
+  const from = Math.max(1, finding.line - 3);
+  const to = Math.min(lines.length, finding.line + 3);
+  let html = "";
+  for (let n = from; n <= to; n++) {
+    const cls = n === finding.line ? " hit" : related.has(n) ? " rel" : "";
+    html += `<span class="l${cls}"><span class="n">${n}</span>${esc(lines[n - 1])}</span>`;
+  }
+  return `<pre class="code">${html}</pre>`;
+}
+
+function renderFindings(s) {
+  const view = $("view-findings");
+  if (s.findings.length === 0) {
+    view.innerHTML = `<p class="empty">Kriptografik sorun bulunmadı.</p>`;
+    return;
+  }
+  const byFile = new Map();
+  s.findings.forEach((f) => { if (!byFile.has(f.file)) byFile.set(f.file, []); byFile.get(f.file).push(f); });
+  let html = "";
+  for (const [file, findings] of byFile) {
+    html += `<div class="file"><h3>${esc(file)}</h3>`;
+    for (const f of findings) {
+      const canFix = f.fixable && state.llm;
+      const note = !f.fixable ? f.fixNote : !state.llm ? "Düzeltme önerisi için yerel model (Ollama) gerekli." : "";
+      html += `<div class="finding" id="f${f.id}">
+        <div class="fhead"><span class="rule">${esc(f.ruleId)}</span><span class="sev ${esc(f.severity)}">${esc(sevLabel(f.severity))}</span>
+          <span class="loc">${esc(f.file)}:${f.line}:${f.column}</span>${f.algorithm ? `<span class="chip">${esc(f.algorithm)}</span>` : ""}
+          ${f.source === "LLM" ? `<span class="src">LLM katmanı ekledi</span>` : ""}</div>
+        <div class="msg">${esc(f.message)}</div>
+        ${excerpt(f)}
+        <div class="factions"><button class="secondary" data-fix="${f.id}" ${canFix ? "" : "disabled"}>Düzeltme öner</button>
+          <span class="hint">${esc(note)}</span></div>
+        <div class="fix hidden" id="fix${f.id}"></div>
+      </div>`;
+    }
+    html += `</div>`;
+  }
+  view.innerHTML = html;
+  view.querySelectorAll("[data-fix]").forEach((b) => b.addEventListener("click", () => suggestFix(Number(b.dataset.fix), b)));
+}
+
+function sevLabel(severity) {
+  return { critical: "kritik", high: "yüksek", medium: "orta", low: "düşük", info: "bilgi" }[severity] || severity;
+}
+
+async function suggestFix(id, button) {
+  const f = state.scan.findings.find((x) => x.id === id);
+  const box = $(`fix${id}`);
+  box.classList.remove("hidden");
+  box.innerHTML = `<span class="spinner"></span> <span class="hint">Yerel model öneri yazıyor ve öneri denetleniyor (derleme, yeniden tarama, IV akışı)… 4 GB GPU'da 10–60 sn sürebilir.</span>`;
+  button.disabled = true;
+  try {
+    const r = await api("/api/fix", {
+      files: state.scan.files,
+      finding: { ruleId: f.ruleId, file: f.file, line: f.line, column: f.column },
+    });
+    const covered = r.coveredRules.length > 1 ? `<p class="hint">Aynı üyedeki bulgular birlikte düzeltildi: ${esc(r.coveredRules.join(", "))}</p>` : "";
+    const verdict = `<div class="verdict ${r.passedChecks ? "ok" : "bad"}">${r.passedChecks ? "✓ Taslak · " : "✗ "}${esc(r.verdict)}${r.detail ? `<br><span class="hint">${esc(r.detail)}</span>` : ""}</div>`;
+    const why = r.explanation ? `<p><b>Modelin gerekçesi:</b> ${esc(r.explanation)}</p>` : "";
+    const panes = r.proposedMember ? renderDiff(r.originalMember, r.proposedMember, r.memberStartLine) : "";
+    box.innerHTML = verdict + covered + why + panes + `<p class="hint">${esc(r.model)} · ${r.seconds} sn</p>`;
+  } catch (error) {
+    box.innerHTML = `<div class="error">${esc(error.message)}</div>`;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+// Satır tabanlı en uzun ortak alt dizi: silinen ve eklenen satırları işaretler.
+function renderDiff(before, after, startLine) {
+  const a = before.split("\n"), b = after.split("\n");
+  const dp = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--)
+      dp[i][j] = a[i].trim() === b[j].trim() ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const keepA = new Set(), keepB = new Set();
+  for (let i = 0, j = 0; i < a.length && j < b.length;) {
+    if (a[i].trim() === b[j].trim()) { keepA.add(i++); keepB.add(j++); }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) i++; else j++;
+  }
+  const pane = (lines, keep, cls, offset) => `<pre class="code">${lines.map((line, k) =>
+    `<span class="l${keep.has(k) ? "" : " " + cls}"><span class="n">${offset === null ? "" : offset + k}</span>${esc(line)}</span>`).join("")}</pre>`;
+  return `<div class="diff"><div><h4>Önce</h4>${pane(a, keepA, "del", startLine)}</div><div><h4>Öneri (taslak)</h4>${pane(b, keepB, "add", null)}</div></div>`;
+}
+
+function download(name, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  const link = Object.assign(document.createElement("a"), { href: url, download: name });
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function renderCbom(s) {
+  const i = s.inventorySummary;
+  const rows = s.assets.map((a) => `<tr>
+    <td class="mono">${esc(a.name)}</td><td>${esc(a.kind)}</td>
+    <td class="${a.atRisk ? "risk" : ""}">${esc(a.quantumStatus)}</td>
+    <td>${esc(a.relatedRules.join(", ") || "-")}</td>
+    <td class="mono">${a.locations.map(esc).join("<br>")}</td></tr>`).join("");
+  $("view-cbom").innerHTML = `
+    <div class="stats">
+      <div class="stat"><b>${i.total}</b><span>kriptografik varlık</span></div>
+      <div class="stat"><b>${i.atRisk}</b><span>riskli</span></div>
+      <div class="stat"><b>${i.quantumVulnerable}</b><span>kuantuma dayanıksız</span></div>
+      <div class="stat"><b>${i.classicallyWeak}</b><span>klasik olarak zayıf</span></div>
+      <div class="stat"><b>${i.quantumResistant}</b><span>kuantuma dayanıklı</span></div>
+    </div>
+    <div class="row" style="margin: 0 0 12px"><button class="secondary" id="dlCbom">cbom.json indir (CycloneDX 1.6)</button>
+      <button class="secondary" id="dlFindings">findings.json indir</button></div>
+    ${s.assets.length ? `<div style="overflow-x:auto"><table><thead><tr><th>Varlık</th><th>Tür</th><th>Durum</th><th>Bulgular</th><th>Konumlar</th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : `<p class="empty">Kriptografik varlık bulunamadı.</p>`}`;
+  $("dlCbom").addEventListener("click", () => download("cbom.json", s.cbomJson));
+  $("dlFindings").addEventListener("click", () => download("findings.json", s.findingsJson));
+}
+
+function renderDecisions(s) {
+  if (!s.hybrid) { $("view-llm").innerHTML = ""; return; }
+  const action = { added: "bulgu eklendi", removed: "bulgu düşürüldü", kept: "değişiklik yok" };
+  $("view-llm").innerHTML = s.decisions.length === 0
+    ? `<p class="empty">Modele sorulacak aday çıkmadı.</p>`
+    : `<p class="hint">Model yalnızca iki tür adaya bakar: kuralın bildirmediği System.Random çağrıları ve CRY003'ün koda gömülü sabit bulguları. Kararsız yanıt kural sonucunu değiştirmez.</p>
+      <div style="overflow-x:auto"><table><thead><tr><th>Soru</th><th>Konum</th><th>Karar</th><th>Gerekçe</th><th>Sonuç</th></tr></thead><tbody>${
+      s.decisions.map((d) => `<tr><td>${esc(d.question)}</td><td class="mono">${esc(d.file)}:${d.line}</td>
+        <td>${esc(d.label)}</td><td>${esc(d.reason)}</td><td>${esc(action[d.action] || d.action)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+loadStatus();
+</script>
+</body>
+</html>

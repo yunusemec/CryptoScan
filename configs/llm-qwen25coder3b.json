@@ -1,0 +1,15 @@
+{
+  // M4 hibrit katman ayarı (K-33). Ölçüm sırasında değiştirme; değişirse yeni dosya aç.
+  "promptVersion": "p2",
+  "provider": "ollama",
+  "endpoint": "http://localhost:11434",
+  "model": "qwen2.5-coder:3b",
+  "temperature": 0,
+  "seed": 20261206,
+  "numCtx": 4096,
+  "think": null,
+  "timeoutSeconds": 300,
+  "cry004Candidates": true,
+  "verifyCry003": "literal",
+  "snippetMaxLines": 40
+}

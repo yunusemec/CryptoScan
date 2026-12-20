@@ -1,0 +1,27 @@
+# CryptoScan'in kendi Action'ı (action.yml) bu depoda (K-41).
+# PR: tüm depo taranır, yalnızca PR'da değişen .cs dosyalarının bulguları satır içi uyarı ve özet yorum olarak gösterilir.
+# dev/master'a push: Action'ın duman testi, samples/demo taranır (iş özeti + CBOM çıktısı).
+name: cryptoscan
+
+on:
+  pull_request:
+  push:
+    branches: [dev, master]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./
+        id: cryptoscan
+        with:
+          path: ${{ github.event_name == 'pull_request' && '.' || 'samples/demo' }}
+
+      - name: Bulgu sayısı
+        run: echo "CryptoScan ${{ steps.cryptoscan.outputs.findings }} bulgu raporladı."
